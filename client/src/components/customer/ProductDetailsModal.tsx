@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   X,
   Star,
@@ -17,6 +17,9 @@ import type { Product } from "../../types";
 import { useTheme } from "../../context/ThemeContext";
 import { getThemeStyles } from "../../utils/themeStyles";
 import { getProductEnhancement } from "../../utils/productData";
+import { PriceHistoryGraph } from "../common/PriceHistoryGraph";
+import { triggerFlyToCart } from "../common/FlyToCartAnimation";
+import { useSmoothModal } from "../../utils/useSmoothModal";
 
 interface ProductDetailsModalProps {
   product: Product | null;
@@ -41,7 +44,17 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
   const [pincode, setPincode] = useState("");
   const [pincodeStatus, setPincodeStatus] = useState<string | null>(null);
 
-  if (!product) return null;
+  const { isRendered, triggerClose, modalClass, backdropClass } = useSmoothModal(Boolean(product), onClose, 440);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") triggerClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [triggerClose]);
+
+  if (!product || !isRendered) return null;
 
   const enhancement = getProductEnhancement(product.sku);
   const gallery = enhancement.gallery;
@@ -76,9 +89,18 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      {/* Backdrop */}
       <div
-        className={`relative w-full max-w-4xl rounded-3xl overflow-hidden shadow-2xl border flex flex-col max-h-[92vh] ${t.card}`}
+        onClick={triggerClose}
+        className={`fixed inset-0 bg-black/80 backdrop-blur-md ${backdropClass}`}
+      />
+
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={product.name}
+        className={`relative z-10 w-full max-w-4xl rounded-3xl overflow-hidden shadow-2xl border flex flex-col max-h-[92vh] glossy-specular ${modalClass} ${t.card}`}
       >
         {/* Top Header Bar */}
         <div className={`p-4 border-b flex items-center justify-between shrink-0 ${t.divider}`}>
@@ -96,8 +118,10 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
           </div>
 
           <button
-            onClick={onClose}
-            className="p-2 rounded-xl opacity-70 hover:opacity-100 hover:bg-current/10 transition"
+            type="button"
+            onClick={triggerClose}
+            aria-label="Close product details modal"
+            className="p-2 rounded-xl opacity-70 hover:opacity-100 hover:bg-current/10 transition hover:scale-105 active:scale-95"
           >
             <X className="w-5 h-5" />
           </button>
@@ -118,7 +142,8 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
                 <img
                   src={currentImage}
                   alt={product.name}
-                  className="w-full h-full object-cover object-center transition-all duration-300"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-contain p-4 object-center transition-all duration-300"
                 />
 
                 {discountPercent > 0 && (
@@ -184,7 +209,7 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
               <div className={`p-4 rounded-2xl border ${t.cardMuted} ${t.divider}`}>
                 <div className="flex items-baseline justify-between mb-1">
                   <div className="flex items-baseline gap-2">
-                    <span className={`text-2xl sm:text-3xl font-black ${t.accentText}`}>
+                    <span className="text-2xl sm:text-3xl font-black text-[#18181B] dark:text-[#f5f4ef]">
                       ₹{product.price.toLocaleString("en-IN")}
                     </span>
                     {originalPrice > product.price && (
@@ -201,6 +226,14 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
                   EMI starts from ₹{Math.round(product.price / 6).toLocaleString("en-IN")}/mo. Standard shipping free over ₹1,999.
                 </div>
               </div>
+
+              {/* 30-Day Historical Price Up & Down Graph */}
+              <PriceHistoryGraph
+                currentPrice={product.price}
+                originalPrice={originalPrice}
+                sku={product.sku}
+                productName={product.name}
+              />
 
               {/* PIN Code Delivery Checker */}
               <form onSubmit={checkPincode} className="space-y-1.5">
@@ -263,7 +296,9 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    triggerFlyToCart(rect.left + rect.width / 2, rect.top + rect.height / 2, currentImage);
                     onAddToCart(product, quantity);
                   }}
                   disabled={product.stock <= 0}
@@ -398,7 +433,7 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
                       className={`text-left p-3.5 rounded-xl text-xs font-medium border flex items-center justify-between transition hover:scale-[1.01] active:scale-[0.99] ${
                         t.isDark
                           ? "bg-[#24221c] hover:bg-[#2e2b23] border-[#353229] text-[#f5e7bf]"
-                          : "bg-[#9CABB4] hover:bg-[#8ca0ab] border-[#8396a1] text-[#141c22]"
+                          : "bg-neutral-50 hover:bg-neutral-100 border-neutral-200 text-[#18181B]"
                       }`}
                     >
                       <span className="line-clamp-2">{q}</span>

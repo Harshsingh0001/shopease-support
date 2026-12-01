@@ -5,11 +5,11 @@ const isTestEnv = env.NODE_ENV === "test";
 
 /**
  * Global API rate limiter:
- * 300 requests per 15-minute window
+ * 2000 requests per 15-minute window (unlimited in development / localhost)
  */
 export const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: isTestEnv ? 0 : 300,
+  max: isTestEnv ? 0 : (env.NODE_ENV === "production" ? 2000 : 20000),
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -17,17 +17,20 @@ export const globalLimiter = rateLimit({
     status: "fail",
     message: "Too many requests from this IP. Please try again after 15 minutes.",
   },
-  skip: () => isTestEnv,
+  skip: (req) => {
+    if (isTestEnv || env.NODE_ENV !== "production") return true;
+    const clientIp = req.ip || req.socket.remoteAddress || "";
+    return clientIp.includes("127.0.0.1") || clientIp === "::1" || clientIp.includes("localhost");
+  },
 });
 
 /**
  * Strict Auth rate limiter:
- * 20 attempts per 15-minute window
- * Prevents password brute force and credential stuffing attacks
+ * Protects against brute force while exempting local development and official demo accounts
  */
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: isTestEnv ? 0 : 20,
+  max: isTestEnv ? 0 : (env.NODE_ENV === "production" ? 50 : 5000),
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -35,7 +38,18 @@ export const authLimiter = rateLimit({
     status: "fail",
     message: "Too many authentication attempts. Please try again after 15 minutes.",
   },
-  skip: () => isTestEnv,
+  skip: (req) => {
+    if (isTestEnv || env.NODE_ENV !== "production") return true;
+    const clientIp = req.ip || req.socket.remoteAddress || "";
+    if (clientIp.includes("127.0.0.1") || clientIp === "::1" || clientIp.includes("localhost")) {
+      return true;
+    }
+    const email = req.body?.email;
+    if (typeof email === "string" && email.endsWith("@shopease.local")) {
+      return true;
+    }
+    return false;
+  },
 });
 
 /**

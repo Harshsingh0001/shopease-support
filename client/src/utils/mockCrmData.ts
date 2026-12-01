@@ -3,7 +3,7 @@ import type { ReturnRequest, CustomerProfile, AiConversationLog } from "../types
 export const INITIAL_CUSTOMERS: CustomerProfile[] = [
   {
     _id: "cust-1",
-    name: "Aman Gupta",
+    name: "Harsh",
     email: "customer@shopease.local",
     phone: "+91 98765 43210",
     preferredLanguage: "hinglish",
@@ -56,7 +56,7 @@ export const INITIAL_RETURNS: ReturnRequest[] = [
     _id: "ret-101",
     returnNumber: "RET-8012",
     orderNumber: "ORD-1001",
-    customerName: "Aman Gupta",
+    customerName: "Harsh",
     customerEmail: "customer@shopease.local",
     productName: "Studio Wireless Headphones",
     reason: "defective",
@@ -103,7 +103,7 @@ export const INITIAL_AI_CONVERSATIONS: AiConversationLog[] = [
   {
     _id: "aiconv-1",
     conversationId: "CONV-901",
-    customerName: "Aman Gupta",
+    customerName: "Harsh",
     customerEmail: "customer@shopease.local",
     query: "Where is my order ORD-1001 right now? Delhivery status please.",
     response: "Your order ORD-1001 with Studio Wireless Headphones has been shipped via Delhivery Express (AWB: DLH82947192) and is estimated to arrive tomorrow by 5:00 PM.",
@@ -117,10 +117,10 @@ export const INITIAL_AI_CONVERSATIONS: AiConversationLog[] = [
   {
     _id: "aiconv-2",
     conversationId: "CONV-902",
-    customerName: "Aman Gupta",
+    customerName: "Harsh",
     customerEmail: "customer@shopease.local",
     query: "Connect me to a real person right now, I want to talk to human support agent.",
-    response: "I have escalated your request to our customer support desk. Agent Priya Sharma has been assigned to your ticket #TKT-1001.",
+    response: "I have escalated your request to our customer support desk. A support specialist has been assigned to your ticket #TKT-1001.",
     intent: "human_escalation",
     groundedSources: ["Escalation Policy SLA", "Ticket Dispatcher"],
     confidence: 0.99,

@@ -13,7 +13,11 @@ import {
   X,
   Sliders,
   Check,
+  Lock,
+  LogOut,
+  User,
 } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { getThemeStyles } from "../../utils/themeStyles";
 
@@ -58,6 +62,7 @@ const DEFAULT_TEAM: TeamMember[] = [
 ];
 
 export const CrmSettingsView: React.FC = () => {
+  const { user, logout } = useAuth();
   const { theme } = useTheme();
   const t = getThemeStyles(theme);
 
@@ -219,6 +224,107 @@ export const CrmSettingsView: React.FC = () => {
     setSavedNotice(changeSummary);
     setTimeout(() => setSavedNotice(null), 5000);
   };
+
+  // RBAC Guard: Frontline support staff (Agent / Supervisor) cannot modify enterprise settings or user roles
+  if (user?.role !== "admin") {
+    return (
+      <div className="p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto max-w-4xl mx-auto h-full animate-view-fade-in">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-current/10">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2.5">
+              <User className={`w-6 h-6 ${t.accentText}`} />
+              <span>Staff Profile & Operations</span>
+            </h1>
+            <p className="text-xs opacity-75 mt-0.5">
+              Your frontline support identity, assigned department queue, and operational credentials.
+            </p>
+          </div>
+
+          <span className="text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 flex items-center gap-1.5 shadow-xs">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+            <span>{user?.role === "supervisor" ? "Supervisor" : "Support Agent"} Active</span>
+          </span>
+        </div>
+
+        {/* Staff Identity Card */}
+        <div className={`p-6 rounded-3xl border shadow-sm space-y-5 ${t.card}`}>
+          <div className="flex items-center gap-4 pb-4 border-b border-current/10">
+            <div
+              className={`w-14 h-14 rounded-2xl flex items-center justify-center font-black text-lg shadow-sm ${
+                t.isDark
+                  ? "bg-[#23221e] text-[#f5e7bf] border border-amber-500/30"
+                  : "bg-[#18181B] text-[#F5C542]"
+              }`}
+            >
+              {user?.name?.slice(0, 2).toUpperCase() || "ST"}
+            </div>
+            <div>
+              <h2 className="text-lg font-black">{user?.name}</h2>
+              <p className="text-xs opacity-70">{user?.email}</p>
+              <div className="flex items-center gap-2 mt-1">
+                <span className="text-[10px] px-2 py-0.5 rounded font-extrabold uppercase bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                  {user?.role === "supervisor" ? "Team Supervisor" : "Frontline Support Specialist"}
+                </span>
+                <span className="text-[10px] opacity-60 uppercase font-mono">
+                  Lang: {user?.preferredLanguage || "EN"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className={`p-4 rounded-2xl border ${t.cardMuted} ${t.divider} space-y-1`}>
+              <div className="font-bold opacity-60 text-[10px] uppercase tracking-wider">
+                Assigned Department Queue
+              </div>
+              <div className="font-black text-sm">
+                {user?.role === "supervisor"
+                  ? "Escalations, Refunds & Quality Assurance"
+                  : "Order Delivery & Returns Desk"}
+              </div>
+              <div className="text-[11px] opacity-70">Automatic AI ticket routing enabled</div>
+            </div>
+
+            <div className={`p-4 rounded-2xl border ${t.cardMuted} ${t.divider} space-y-1`}>
+              <div className="font-bold opacity-60 text-[10px] uppercase tracking-wider">
+                Active Permissions
+              </div>
+              <div className="font-black text-sm text-emerald-600 dark:text-emerald-400">
+                Frontline Ticket Handling & Live Resolution
+              </div>
+              <div className="text-[11px] opacity-70">
+                Customer 360, Delhivery Telemetry & RAG Knowledge
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Security & Access Restriction Notice */}
+        <div className="p-5 rounded-3xl border border-amber-500/30 bg-amber-500/10 space-y-2">
+          <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-bold text-xs">
+            <Lock className="w-4 h-4 shrink-0" />
+            <span>Role-Based Access Control (RBAC) Notice</span>
+          </div>
+          <p className="text-xs opacity-80 leading-relaxed">
+            Administrative settings, user role changes, team invitations, and AI engine model configurations are restricted to <strong>Administrator (Vikram Mehta)</strong>. Frontline support staff operate with ticket handling and customer resolution permissions.
+          </p>
+        </div>
+
+        {/* Action Button: Sign Out */}
+        <div className="pt-2">
+          <button
+            type="button"
+            onClick={logout}
+            className="px-5 py-2.5 rounded-xl font-bold text-xs bg-red-600 hover:bg-red-700 text-white flex items-center gap-2 shadow-sm transition active:scale-95"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Sign Out of Session</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 sm:p-6 space-y-6 overflow-y-auto max-w-7xl mx-auto h-full">
@@ -507,7 +613,7 @@ export const CrmSettingsView: React.FC = () => {
                     <span>Customer</span>
                     <span className="text-[9px] px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-500 font-bold">2 Accounts</span>
                   </div>
-                  <div className="text-[11px] font-bold mb-2 opacity-90">Aman Gupta &amp; Rohit Kumar</div>
+                  <div className="text-[11px] font-bold mb-2 opacity-90">Harsh &amp; Rohit Kumar</div>
                   <ul className="space-y-1.5 opacity-80 text-[11px]">
                     <li className="flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
@@ -809,10 +915,10 @@ export const CrmSettingsView: React.FC = () => {
                   actor: "Priya Sharma (Agent)",
                 },
                 {
-                  action: "Socket.IO authenticated customer session Aman Gupta (QCnGdNP_9lbsMsd6AAAB)",
+                  action: "Socket.IO authenticated customer session Harsh (QCnGdNP_9lbsMsd6AAAB)",
                   time: "Today, 09:40 AM",
                   ip: "103.21.244.2",
-                  actor: "Aman Gupta (Customer)",
+                  actor: "Harsh (Customer)",
                 },
                 {
                   action: "Order #ORD-1001 fulfillment status set to 'shipped' (AWB: DLH82947192)",

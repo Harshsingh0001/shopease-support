@@ -1,7 +1,10 @@
+import path from "path";
+import fs from "fs";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { env } from "./config/env.js";
+import { isAllowedOrigin } from "./utils/corsHelper.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { globalLimiter } from "./middleware/rateLimiter.js";
 import { AppError } from "./utils/AppError.js";
@@ -14,40 +17,46 @@ import adminKnowledgeRoutes from "./routes/adminKnowledgeRoutes.js";
 import supportAiRoutes from "./routes/supportAiRoutes.js";
 import conversationRoutes from "./routes/conversationRoutes.js";
 import voiceRoutes from "./routes/voiceRoutes.js";
+import superAdminRoutes from "./routes/superAdminRoutes.js";
+import { maintenanceGuard } from "./middleware/maintenanceGuard.js";
 
 const app = express();
+
+// Disable X-Powered-By to prevent framework fingerprinting in Postman / curl
+app.disable("x-powered-by");
 
 // Security HTTP headers with cross-origin resource policy enabled
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
+    hidePoweredBy: true,
   })
 );
 
-// Cross-Origin Resource Sharing (supports both 5173, 5174, 4173 and all local dev ports)
+// Cross-Origin Resource Sharing (supports dev ports, configured domains, Vercel/Netlify/Render previews)
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
-      if (!origin) return callback(null, true);
-
-      // Allow any localhost / 127.0.0.1 on any port (5173, 5174, 4173, 3000, etc.)
-      const isLocal = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
-      if (isLocal || origin === env.CLIENT_URL || env.NODE_ENV !== "production") {
+      if (isAllowedOrigin(origin)) {
         return callback(null, true);
       }
-
       callback(new Error(`Origin ${origin} not allowed by CORS`));
     },
     credentials: true,
     methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept", "x-dev-bypass", "x-superadmin-key"],
   })
 );
 
-// Body parser (JSON and URL-encoded for telephony webhooks)
+// Body parser (JSON and URL-encoded for telephony webhooks & maintenance unlock)
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+
+// =========================================================================
+// LINE 1 GATEKEEPER: Up & Down Maintenance Guard (The Steel Shutter Model)
+// Intercepts all traffic before auth, routes, or controllers
+// =========================================================================
+app.use(maintenanceGuard);
 
 // Health-check endpoint
 app.get("/api/v1/health", (_req, res) => {
@@ -73,6 +82,19 @@ app.use("/api/v1/admin/knowledge", adminKnowledgeRoutes);
 app.use("/api/v1/support", supportAiRoutes);
 app.use("/api/v1/conversations", conversationRoutes);
 app.use("/api/v1/voice", voiceRoutes);
+app.use("/api/v1/superadmin", superAdminRoutes);
+
+// Serve built client SPA assets when client/dist exists (production fullstack support)
+const clientDistPath = path.resolve(process.cwd(), "client", "dist");
+if (fs.existsSync(clientDistPath)) {
+  app.use(express.static(clientDistPath));
+  app.get("/*splat", (req, res, next) => {
+    if (req.path.startsWith("/api") || req.path.startsWith("/socket.io")) {
+      return next();
+    }
+    res.sendFile(path.join(clientDistPath, "index.html"));
+  });
+}
 
 // 404 Route Handler for any unmatched route
 app.use((req, _res, next) => {

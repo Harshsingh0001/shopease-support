@@ -12,15 +12,22 @@ export const askSupport = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { message, ticketId } = req.body as {
+    const { message, ticketId, imageBase64, mimeType, channel } = req.body as {
       message: string;
       ticketId?: string;
+      imageBase64?: string;
+      mimeType?: string;
+      channel?: "chat" | "voice_call";
     };
 
+    const customerId = req.user?.id || "guest";
     const result = await processCustomerQuery({
-      customerId: req.user!.id,
-      message,
+      customerId,
+      message: message || (imageBase64 ? "Inspecting uploaded product photo" : ""),
       ticketId,
+      imageBase64,
+      mimeType,
+      channel: channel || "chat",
     });
 
     res.status(200).json({

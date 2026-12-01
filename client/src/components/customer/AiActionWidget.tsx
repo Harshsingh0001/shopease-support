@@ -34,7 +34,10 @@ interface AiActionWidgetProps {
       | "agent_transfer"
       | "tax_invoice"
       | "device_troubleshooter"
-      | "related_options";
+      | "related_options"
+      | "visual_damage_inspection"
+      | "visual_screenshot_action"
+      | "visual_clarification_options";
     data: Record<string, any>;
   };
   agentThoughtProcess?: string[];
@@ -96,37 +99,37 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
           className={`rounded-2xl border transition-all duration-300 overflow-hidden ${
             t.isDark
               ? "bg-gradient-to-b from-[#11100d] to-[#070604] border-amber-500/25 text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-amber-400/50 hover:shadow-[0_0_20px_rgba(217,168,62,0.15)]"
-              : "bg-[#f5f8f6] border-[#d8e6db] text-[#1f2923]"
+              : "bg-[#FEF3C7] border-[#FDE68A] text-[#18181B]"
           }`}
         >
           <button
             type="button"
             onClick={() => setIsThoughtOpen(!isThoughtOpen)}
-            className="w-full px-3.5 py-2.5 flex items-center justify-between text-[11px] font-bold opacity-85 hover:opacity-100 transition"
+            className="w-full px-3.5 py-2.5 flex items-center justify-between text-[11px] font-bold opacity-90 hover:opacity-100 transition"
           >
             <div className="flex items-center gap-2">
               <span className="flex h-2 w-2 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-400"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-500 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-600"></span>
               </span>
-              <span className="flex items-center gap-1.5 text-amber-400 font-extrabold font-mono">
+              <span className="flex items-center gap-1.5 text-[#18181B] dark:text-amber-300 font-black font-mono">
                 <span>AI Scope & Status Trace</span>
-                <span className="opacity-70 text-[10px]">
+                <span className="text-[#18181B] dark:text-amber-400/80 font-bold text-[10px]">
                   ({agentThoughtProcess.length} checks executed)
                 </span>
               </span>
             </div>
-            <div className="flex items-center gap-1 text-[10px] opacity-70 hover:opacity-100 text-amber-300 transition-opacity">
+            <div className="flex items-center gap-1 text-[10px] font-black text-[#18181B] dark:text-amber-300 transition-opacity">
               <span>{isThoughtOpen ? "Hide trace" : "View trace"}</span>
               {isThoughtOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </div>
           </button>
 
           {isThoughtOpen && (
-            <div className="px-3.5 pb-3 pt-1 border-t border-amber-500/20 space-y-1.5 font-mono text-[10px] leading-relaxed">
+            <div className="px-3.5 pb-3 pt-1 border-t border-[#FDE68A] dark:border-amber-500/20 space-y-1.5 font-mono text-[10px] leading-relaxed text-[#18181B] dark:text-neutral-200">
               {agentThoughtProcess.map((step, idx) => (
-                <div key={idx} className="flex items-start gap-2 opacity-90">
-                  <span className="text-amber-400 font-bold shrink-0">[{idx + 1}]</span>
+                <div key={idx} className="flex items-start gap-2 opacity-95">
+                  <span className="text-[#92400E] dark:text-amber-400 font-bold shrink-0">[{idx + 1}]</span>
                   <span>{step}</span>
                 </div>
               ))}
@@ -144,7 +147,7 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
               className={`p-4 rounded-2xl border shadow-xl space-y-3 relative overflow-hidden transition-all duration-300 ${
                 t.isDark
                   ? "bg-gradient-to-b from-[#11100d] to-[#060605] border-amber-500/30 text-white shadow-[0_12px_40px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)] hover:border-amber-400/50 hover:shadow-[0_0_25px_rgba(217,168,62,0.2)] hover:-translate-y-0.5"
-                  : "bg-[#9CABB4] border-[#8396a1] text-[#141c22]"
+                  : "bg-white border-[#E4E4E7] text-[#18181B] shadow-sm"
               }`}
             >
               <div className="flex items-center justify-between border-b border-amber-500/20 pb-2">
@@ -153,7 +156,7 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
                     <Truck className="w-4 h-4" />
                   </div>
                   <div>
-                    <div className="font-black text-xs text-white">
+                    <div className="font-black text-xs text-[#18181B] dark:text-white">
                       {actionPayload.data.carrier} Telemetry
                     </div>
                     <div className="text-[10px] font-mono opacity-70">
@@ -161,7 +164,7 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
                     </div>
                   </div>
                 </div>
-                <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30 shadow-[0_0_12px_rgba(217,168,62,0.2)]">
+                <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase bg-[#FEF3C7] text-[#18181B] border border-[#FDE68A] dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30 shadow-xs">
                   ● {actionPayload.data.status}
                 </span>
               </div>
@@ -198,19 +201,19 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <span className="opacity-70">Estimated Arrival:</span>
-                  <strong className="text-amber-400 font-bold">{actionPayload.data.estimatedDelivery}</strong>
+                  <strong className="text-[#18181B] dark:text-amber-300 font-extrabold">{actionPayload.data.estimatedDelivery}</strong>
                 </div>
                 {actionPayload.data.deliveryPartner && (
                   <div className="flex items-center justify-between pt-1 border-t border-amber-500/15">
                     <div className="flex items-center gap-1.5">
                       <span className="opacity-70">Carrier Driver:</span>
-                      <strong className="text-white">{actionPayload.data.deliveryPartner.driverName}</strong>
+                      <strong className="text-[#18181B] dark:text-white font-extrabold">{actionPayload.data.deliveryPartner.driverName}</strong>
                     </div>
                     <a
                       href={`tel:${actionPayload.data.deliveryPartner.driverPhone}`}
-                      className="text-[10px] font-bold flex items-center gap-1 text-amber-400 hover:text-amber-300 hover:underline transition-colors"
+                      className="text-[10px] font-extrabold flex items-center gap-1 text-[#18181B] dark:text-amber-300 hover:underline transition-colors"
                     >
-                      <Phone className="w-3 h-3" />
+                      <Phone className="w-3 h-3 text-[#92400E] dark:text-amber-400" />
                       <span>{actionPayload.data.deliveryPartner.driverPhone}</span>
                     </a>
                   </div>
@@ -231,11 +234,11 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
                       className={`flex-1 py-1.5 px-2.5 rounded-xl text-[10px] font-bold border flex items-center justify-center gap-1.5 transition-all duration-200 hover:scale-[1.02] active:scale-95 ${
                         t.isDark
                           ? "bg-[#12110e] hover:bg-[#1a1711] text-amber-200 border-amber-500/30 hover:border-amber-400/60 shadow-sm"
-                          : t.secondaryButton
+                          : "bg-white hover:bg-[#F4F4F5] text-[#18181B] border border-[#E4E4E7]"
                       }`}
                     >
-                      <MapPin className="w-3 h-3 text-amber-400" />
-                      <span>Request Address Change</span>
+                      <MapPin className="w-3 h-3 text-[#92400E] dark:text-amber-400" />
+                      <span className="text-[#18181B] dark:text-amber-200">Request Address Change</span>
                     </button>
 
                     <button
@@ -243,10 +246,10 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
                       onClick={() =>
                         onSendMessage(`Cancel my order ${actionPayload.data.orderNumber}`)
                       }
-                      className="py-1.5 px-2.5 rounded-xl text-[10px] font-bold border border-amber-500/40 text-amber-400 hover:bg-amber-500/15 hover:border-amber-400/70 transition-all duration-200 hover:scale-[1.02] active:scale-95 flex items-center gap-1"
+                      className="py-1.5 px-2.5 rounded-xl text-[10px] font-bold border border-[#FDE68A] text-[#18181B] bg-[#FEF3C7] hover:bg-[#FDE68A] dark:border-amber-500/40 dark:text-amber-300 dark:bg-transparent dark:hover:bg-amber-500/15 transition-all duration-200 hover:scale-[1.02] active:scale-95 flex items-center gap-1"
                     >
-                      <Clock className="w-3 h-3" />
-                      <span>Request Cancellation Approval</span>
+                      <Clock className="w-3 h-3 text-[#18181B] dark:text-amber-400" />
+                      <span className="text-[#18181B] dark:text-amber-300">Request Cancellation Approval</span>
                     </button>
                   </>
                 )}
@@ -260,15 +263,15 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
               className={`p-4 rounded-2xl border space-y-2.5 shadow-xl relative overflow-hidden transition-all duration-300 ${
                 t.isDark
                   ? "bg-gradient-to-b from-[#1a1306] via-[#100b03] to-[#070501] border-amber-500/45 text-amber-100 shadow-[0_12px_40px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)] hover:border-amber-400/70 hover:shadow-[0_0_25px_rgba(217,168,62,0.3)] hover:-translate-y-0.5"
-                  : "bg-amber-500/15 border-amber-500/30 text-amber-900"
+                  : "bg-[#FEF3C7] border-[#FDE68A] text-[#18181B]"
               }`}
             >
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 font-black text-xs text-amber-400">
-                  <Clock className="w-4 h-4 shrink-0 text-amber-400" />
+                <div className="flex items-center gap-2 font-black text-xs text-[#18181B] dark:text-amber-400">
+                  <Clock className="w-4 h-4 shrink-0 text-[#18181B] dark:text-amber-400" />
                   <span>Cancellation Approval Request Submitted</span>
                 </div>
-                <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 uppercase border border-amber-500/30">
+                <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#18181B] text-white dark:bg-amber-500/20 dark:text-amber-300 uppercase border border-[#18181B] dark:border-amber-500/30">
                   {actionPayload.data.ticketNumber}
                 </span>
               </div>
@@ -283,10 +286,10 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
                 </div>
                 <div>
                   <strong className="opacity-70">Assigned Human Specialist:</strong>{" "}
-                  <span className="text-amber-300 font-bold">{actionPayload.data.assignedAgent}</span>
+                  <span className="text-[#18181B] dark:text-amber-300 font-bold">{actionPayload.data.assignedAgent}</span>
                 </div>
-                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[10px] opacity-90 mt-1.5 flex items-start gap-1.5">
-                  <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                <div className="p-2.5 rounded-xl bg-white/70 border border-[#FDE68A] dark:bg-amber-500/10 dark:border-amber-500/20 text-[10px] text-[#18181B] dark:text-neutral-200 mt-1.5 flex items-start gap-1.5">
+                  <ShieldAlert className="w-3.5 h-3.5 text-[#92400E] dark:text-amber-400 shrink-0 mt-0.5" />
                   <span>
                     AI is restricted from cancelling orders or disbursing refunds autonomously.
                     Support Specialist Priya Sharma has received this approval request in the CRM queue.
@@ -306,11 +309,11 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
               }`}
             >
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 font-black text-xs text-amber-400">
-                  <MapPin className="w-4 h-4 shrink-0 text-amber-400" />
+                <div className="flex items-center gap-2 font-black text-xs text-[#18181B] dark:text-amber-400">
+                  <MapPin className="w-4 h-4 shrink-0 text-[#92400E] dark:text-amber-400" />
                   <span>Address Change Approval Request</span>
                 </div>
-                <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 uppercase border border-amber-500/30">
+                <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#18181B] text-white dark:bg-amber-500/20 dark:text-amber-300 uppercase border border-[#18181B] dark:border-amber-500/30">
                   {actionPayload.data.ticketNumber}
                 </span>
               </div>
@@ -321,11 +324,11 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
                 </div>
                 <div>
                   <strong className="opacity-70">Requested Destination:</strong>{" "}
-                  <span className="text-white font-medium">{actionPayload.data.requestedAddress}</span>
+                  <span className="text-[#18181B] dark:text-white font-medium">{actionPayload.data.requestedAddress}</span>
                 </div>
                 <div>
                   <strong className="opacity-70">Assigned Team:</strong>{" "}
-                  <span className="text-amber-300 font-bold">{actionPayload.data.assignedAgent}</span>
+                  <span className="text-[#18181B] dark:text-amber-300 font-bold">{actionPayload.data.assignedAgent}</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[10px] opacity-90 mt-1.5">
                   ✓ Re-routing requires staff verification with {actionPayload.data.carrier}. You will receive a confirmation alert once approved.
@@ -391,7 +394,7 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
               className={`p-4 rounded-2xl border space-y-3 shadow-xl transition-all duration-300 ${
                 t.isDark
                   ? "bg-gradient-to-b from-[#11100d] to-[#060604] border-amber-500/30 text-white shadow-[0_12px_40px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)] hover:border-amber-400/60 hover:shadow-[0_0_25px_rgba(217,168,62,0.25)] hover:-translate-y-0.5"
-                  : "bg-[#9CABB4] border-[#8396a1] text-[#141c22]"
+                  : "bg-white border-[#E4E4E7] text-[#18181B] shadow-sm"
               }`}
             >
               <div className="flex items-center justify-between">
@@ -457,7 +460,7 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
                     className={`p-3.5 rounded-2xl border shadow-lg flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 ${
                       t.isDark
                         ? "bg-gradient-to-b from-[#11100d] to-[#070604] hover:from-[#1a1711] hover:to-[#0f0d09] border-amber-500/25 hover:border-amber-400/60 text-white shadow-black/80 hover:shadow-[0_12px_35px_rgba(217,168,62,0.25)]"
-                        : "bg-[#9CABB4] border-[#8396a1] text-[#141c22]"
+                        : "bg-white border-[#E4E4E7] text-[#18181B] shadow-sm"
                     }`}
                   >
                     <div>
@@ -526,7 +529,7 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
               className={`p-4 rounded-2xl border space-y-3 shadow-xl transition-all duration-300 ${
                 t.isDark
                   ? "bg-gradient-to-b from-[#11100d] to-[#070604] border-amber-500/30 text-amber-100 shadow-[0_12px_40px_rgba(0,0,0,0.85)] hover:border-amber-400/50"
-                  : "bg-[#9CABB4] border-[#8396a1] text-[#141c22]"
+                  : "bg-white border-[#E4E4E7] text-[#18181B] shadow-sm"
               }`}
             >
               <div className="flex items-center gap-2 font-black text-xs text-amber-400">
@@ -551,7 +554,11 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
                   <span>Glad that resolved the problem! Enjoy your gadget.</span>
                 </div>
               ) : troubleshootFixed === false ? (
-                <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 font-bold text-xs space-y-1">
+                <div className={`p-2.5 rounded-xl border font-bold text-xs space-y-1 ${
+                  t.isDark
+                    ? "bg-amber-500/15 border-amber-500/30 text-amber-200"
+                    : "bg-[#FEF3C7] border-[#FDE68A] text-[#18181B]"
+                }`}>
                   <div>Understood. AI cannot replace items directly without staff approval.</div>
                   {onSendMessage && (
                     <button
@@ -561,7 +568,7 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
                           `My hardware is defective, please request human replacement approval for ${actionPayload.data.orderNumber}`
                         )
                       }
-                      className="text-[11px] underline font-extrabold text-amber-300 block mt-1 hover:text-amber-200 transition-colors"
+                      className="text-[11px] underline font-extrabold text-[#18181B] dark:text-amber-300 block mt-1 hover:text-[#92400E] dark:hover:text-amber-200 transition-colors"
                     >
                       Click here to submit a replacement approval request to Priya Sharma &rarr;
                     </button>
@@ -579,7 +586,7 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
                   <button
                     type="button"
                     onClick={() => setTroubleshootFixed(false)}
-                    className="flex-1 py-1.5 rounded-xl text-[10px] font-bold border border-amber-500/40 text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 transition-all duration-200 hover:scale-[1.02] active:scale-95"
+                    className="flex-1 py-1.5 rounded-xl text-[10px] font-bold border border-[#FDE68A] text-[#18181B] bg-[#FEF3C7] hover:bg-[#FDE047] dark:border-amber-500/40 dark:text-amber-300 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 transition-all duration-200 hover:scale-[1.02] active:scale-95"
                   >
                     ✕ Still Broken (Request Approval)
                   </button>
@@ -626,6 +633,120 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
               </div>
             </div>
           )}
+
+          {/* I. Visual AI Defect & Damage Inspection Card */}
+          {actionPayload.type === "visual_damage_inspection" && (
+            <div className="p-4 rounded-2xl border space-y-3 shadow-md bg-emerald-500/10 border-emerald-500/30 text-emerald-100 animate-in fade-in zoom-in-95">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="p-1.5 rounded-xl bg-emerald-500 text-stone-950 font-black">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <div className="font-black text-xs text-[#18181B] dark:text-white">Visual Defect Verified</div>
+                    <div className="text-[10px] text-emerald-300 font-medium">Auto-Approved 7-Day Doorstep Replacement</div>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-mono font-bold">
+                  {actionPayload.data.returnTicket}
+                </span>
+              </div>
+
+              <div className="p-3 rounded-xl bg-black/40 border border-emerald-500/20 text-xs space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-neutral-400">Defect Classification:</span>
+                  <span className="font-bold text-[#18181B] dark:text-white">{actionPayload.data.defectType}</span>
+                </div>
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-neutral-400">Doorstep Courier Pickup:</span>
+                  <span className="font-bold text-emerald-300">{actionPayload.data.pickupEta}</span>
+                </div>
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-neutral-400">Reverse Logistics:</span>
+                  <span className="font-mono text-[10px] text-neutral-300">{actionPayload.data.courier}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                {onOpenTicketModal && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenTicketModal(actionPayload.data.returnTicket)}
+                    className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 shadow-sm"
+                  >
+                    <Truck className="w-3.5 h-3.5" />
+                    <span>Track Reverse Pickup ({actionPayload.data.returnTicket})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* J. Visual AI Screenshot Diagnosis & Direct Action Card */}
+          {actionPayload.type === "visual_screenshot_action" && (
+            <div className="p-4 rounded-2xl border space-y-3 shadow-md bg-gradient-to-b from-[#14120e] to-[#070605] border-amber-500/35 text-neutral-100 animate-in fade-in zoom-in-95">
+              <div className="flex items-center justify-between border-b border-amber-500/20 pb-2">
+                <div className="flex items-center gap-2">
+                  <span className="p-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                    <Sparkles className="w-4 h-4 text-amber-400" />
+                  </span>
+                  <div>
+                    <div className="font-black text-xs text-[#18181B] dark:text-white">{actionPayload.data.title || "Screenshot Analysis"}</div>
+                    <div className="text-[10px] text-amber-300 font-medium">{actionPayload.data.detectedTopic}</div>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
+                  ✓ Verified in Production
+                </span>
+              </div>
+
+              <div className="space-y-1.5 pt-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-400/80">Suggested Actions:</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {(actionPayload.data.suggestedActions || []).map((action: any, idx: number) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => onSendMessage?.(action.query)}
+                      className="p-2.5 rounded-xl text-left text-[11px] font-semibold border border-amber-500/20 bg-black/50 hover:bg-amber-500/10 hover:border-amber-400/50 text-neutral-200 transition-all active:scale-95 flex items-center justify-between group"
+                    >
+                      <span>{action.label}</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-amber-400 opacity-60 group-hover:translate-x-0.5 transition-transform" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* K. Visual AI Clarification & Options Card */}
+          {actionPayload.type === "visual_clarification_options" && (
+            <div className="p-4 rounded-2xl border space-y-3 shadow-md bg-gradient-to-b from-[#14120e] to-[#070605] border-amber-500/35 text-neutral-100 animate-in fade-in zoom-in-95">
+              <div className="flex items-center gap-2 border-b border-amber-500/20 pb-2">
+                <span className="p-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  <Sparkles className="w-4 h-4 text-amber-400" />
+                </span>
+                <div>
+                  <div className="font-black text-xs text-[#18181B] dark:text-white">{actionPayload.data.title || "Photo Options"}</div>
+                  <div className="text-[10px] text-neutral-400">Select what you'd like to do with this image</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                {(actionPayload.data.options || []).map((opt: any, idx: number) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => onSendMessage?.(opt.query)}
+                    className="p-2.5 rounded-xl text-left text-[11px] font-semibold border border-amber-500/20 bg-black/50 hover:bg-amber-500/10 hover:border-amber-400/50 text-neutral-200 transition-all active:scale-95 flex items-center justify-between group"
+                  >
+                    <span>{opt.label}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-amber-400 opacity-60 group-hover:translate-x-0.5 transition-transform" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -663,11 +784,11 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
                   className={`px-3 py-1.5 rounded-xl text-[10px] font-bold border transition-all duration-200 flex items-center gap-1 active:scale-95 hover:scale-105 ${
                     t.isDark
                       ? "bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-500/40 shadow-[0_0_15px_rgba(217,168,62,0.2)]"
-                      : "bg-amber-500/15 text-amber-700 border-amber-500/30 hover:bg-amber-500/25"
+                      : "bg-[#FEF3C7] text-[#18181B] border-[#FDE68A] hover:bg-[#FDE047]"
                   }`}
                 >
-                  <RefreshCw className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Need more help</span>
+                  <RefreshCw className="w-3.5 h-3.5 text-[#18181B] dark:text-amber-400" />
+                  <span className="text-[#18181B] dark:text-amber-300 font-bold">Need more help</span>
                 </button>
               </div>
             </div>
@@ -732,11 +853,11 @@ export const AiActionWidget: React.FC<AiActionWidgetProps> = ({
               }`}
             >
               <div className="flex items-center justify-between">
-                <div className="font-extrabold flex items-center gap-1.5 text-amber-400">
-                  <Sparkles className="w-4 h-4 text-amber-400" />
+                <div className="font-extrabold flex items-center gap-1.5 text-[#18181B] dark:text-amber-400">
+                  <Sparkles className="w-4 h-4 text-[#92400E] dark:text-amber-400" />
                   <span>Related Options to Help Resolve Your Issue</span>
                 </div>
-                <span className="text-[10px] opacity-70 text-amber-300">Assistance Step 2</span>
+                <span className="text-[10px] font-bold text-[#18181B] dark:text-amber-300">Assistance Step 2</span>
               </div>
 
               <p className="text-[10px] opacity-85 leading-snug">

@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { Star, ShoppingCart, Sparkles, Check, Eye, Truck } from "lucide-react";
+import { Star, ShoppingCart, Sparkles, Check, Eye, Truck, TrendingDown } from "lucide-react";
 import type { Product } from "../../types";
 import { useTheme } from "../../context/ThemeContext";
 import { getThemeStyles } from "../../utils/themeStyles";
 import { getProductEnhancement } from "../../utils/productData";
+import { triggerFlyToCart } from "../common/FlyToCartAnimation";
 
 interface ProductCardProps {
   product: Product;
@@ -35,8 +36,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   return (
     <div
-      className={`group rounded-3xl p-4 flex flex-col justify-between transition-all duration-300 hover:shadow-2xl hover:-translate-y-1.5 border relative overflow-hidden ${t.card}`}
+      className={`group rounded-3xl p-4 flex flex-col justify-between transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:shadow-2xl hover:-translate-y-1.5 hover:scale-[1.01] border relative overflow-hidden backdrop-blur-sm ${
+        t.isDark
+          ? "bg-gradient-to-b from-[#181612]/95 via-[#13110e]/95 to-[#0e0d0a]/95 border-amber-500/25 shadow-[inset_0_1px_1px_rgba(245,197,66,0.25),0_10px_25px_rgba(0,0,0,0.5)] hover:border-amber-400/60 hover:shadow-[0_20px_45px_rgba(245,197,66,0.18)]"
+          : "bg-gradient-to-b from-white via-[#FCFBF8] to-[#F8F6F0] border-neutral-200/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.9),0_8px_20px_rgba(0,0,0,0.06)] hover:border-neutral-900 hover:shadow-[0_20px_40px_rgba(0,0,0,0.1)]"
+      }`}
     >
+      {/* Glossy Sheen Sweep on Hover */}
+      <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full bg-gradient-to-r from-transparent via-white/20 dark:via-amber-400/10 to-transparent transition-transform duration-1000 ease-in-out pointer-events-none z-20" />
+      {/* Specular Top Rim */}
+      <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-400/40 to-transparent pointer-events-none z-20" />
       <div>
         {/* Product Image Frame */}
         <div
@@ -50,9 +59,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               onOpenDetails(product);
             }
           }}
-          className={`relative h-56 rounded-2xl flex items-center justify-center cursor-pointer overflow-hidden mb-4 transition-colors focus:outline-none focus:ring-2 focus:ring-[#AB644B] ${
-            t.isDark ? "bg-[#141412]" : "bg-[#F2F2EB]"
-          }`}
+          className="relative h-56 rounded-2xl flex items-center justify-center cursor-pointer overflow-hidden mb-4 bg-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-[#F5C542]"
         >
           {/* Skeleton placeholder while image loads */}
           {!imageLoaded && (
@@ -70,7 +77,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             width="320"
             height="224"
             onLoad={() => setImageLoaded(true)}
-            className={`w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-108 ${
+            className={`w-full h-full object-contain p-3 transition-transform duration-700 ease-out group-hover:scale-105 ${
               imageLoaded ? "opacity-100" : "opacity-0"
             }`}
           />
@@ -109,7 +116,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider backdrop-blur-md border ${
                 t.isDark
                   ? "bg-[#1c1b18]/90 text-[#f5e7bf] border-[#d9a83e]/30"
-                  : "bg-[#9CABB4] text-[#141c22] border-[#8396a1]"
+                  : "bg-white/95 text-[#18181B] border-[#E4E4E7] shadow-xs"
               }`}
             >
               {product.category}
@@ -128,7 +135,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 className={`text-[10px] font-semibold px-2 py-0.5 rounded-full backdrop-blur-md flex items-center gap-1 ${
                   t.isDark
                     ? "bg-[#1e3324]/90 text-[#86efac] border border-emerald-500/30"
-                    : "bg-[#D2DCE6] text-emerald-800 border border-[#8396a1]"
+                    : "bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-xs"
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -183,7 +190,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Express Delivery Badge */}
         <div className="flex items-center gap-1.5 text-[10px] font-semibold opacity-85 mb-3">
-          <Truck className={`w-3 h-3 shrink-0 ${t.isDark ? "text-amber-400" : "text-[#AB644B]"}`} />
+          <Truck className={`w-3 h-3 shrink-0 ${t.isDark ? "text-amber-400" : "text-[#B45309]"}`} />
           <span>{enhancement.deliveryEstimate}</span>
         </div>
       </div>
@@ -192,7 +199,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       <div className="pt-3 border-t border-current/10">
         <div className="flex items-baseline justify-between mb-3">
           <div className="flex items-baseline gap-2">
-            <span className={`text-lg sm:text-xl font-black ${t.accentText}`}>
+            <span className="text-lg sm:text-xl font-black text-[#18181B] dark:text-[#f5f4ef]">
               ₹{product.price.toLocaleString("en-IN")}
             </span>
             {originalPrice > product.price && (
@@ -207,12 +214,25 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${
                 t.isDark
                   ? "bg-[#d9a83e]/20 text-[#f5e7bf]"
-                  : "bg-[#AB644B]/15 text-[#AB644B]"
+                  : "bg-[#FEF3C7] text-[#18181B] font-black border border-[#FDE68A]"
               }`}
             >
               -{discountPercent}% OFF
             </span>
           )}
+        </div>
+
+        {/* 30-Day Price Trend Link */}
+        <div className="flex items-center justify-between mb-2 text-[10px]">
+          <button
+            type="button"
+            onClick={() => onOpenDetails(product)}
+            className="flex items-center gap-1 font-bold text-emerald-500 hover:text-emerald-400 transition"
+          >
+            <TrendingDown className="w-3 h-3" />
+            <span>Price Trend & History Graph</span>
+          </button>
+          <span className="opacity-50 font-mono text-[9px]">30d Low</span>
         </div>
 
         {/* Action Buttons Row */}
@@ -226,17 +246,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             className={`col-span-2 px-2.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition active:scale-95 ${
               t.isDark
                 ? "bg-[#23221e] hover:bg-[#2d2b24] text-[#f5e7bf] border-[#d9a83e]/30"
-                : "bg-[#D2DCE6]/50 hover:bg-[#D2DCE6]/80 text-[#AB644B] border-[#9CABB4]/40"
+                : "bg-neutral-100 hover:bg-neutral-200 text-[#18181B] border-neutral-300"
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <Sparkles className="w-3.5 h-3.5 shrink-0 text-amber-500" />
             <span className="truncate">Ask AI</span>
           </button>
 
           {/* Add to Cart */}
           <button
             type="button"
-            onClick={() => onAddToCart(product)}
+            onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              triggerFlyToCart(rect.left + rect.width / 2, rect.top + rect.height / 2, imageUrl);
+              onAddToCart(product);
+              window.dispatchEvent(new CustomEvent("shopease:cart_badge_bounce"));
+            }}
             disabled={product.stock <= 0}
             aria-label={isAdded ? `${product.name} added to cart` : `Add ${product.name} to cart`}
             className={`col-span-3 px-3 py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-40 ${

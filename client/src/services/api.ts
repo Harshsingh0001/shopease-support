@@ -35,28 +35,57 @@ async function request<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const token = localStorage.getItem("shopease_token");
+  const superadminToken = localStorage.getItem("shopease_superadmin_token");
+
+  // Strict Security Isolation: Developer bypass key is ONLY attached for requests originating from test sessions (/test/* or /ShopEase/test/*) or dev unlock endpoints
+  const isTestSession =
+    typeof window !== "undefined" &&
+    (window.location.pathname.startsWith("/test") ||
+      window.location.pathname.toLowerCase().includes("/test") ||
+      endpoint.startsWith("/dev-") ||
+      endpoint.startsWith("/maintenance"));
+  const devKey = isTestSession ? localStorage.getItem("shopease_dev_bypass") : null;
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
   };
 
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
+  // Only set default Authorization if not explicitly passed in options.headers
+  if (!headers["Authorization"]) {
+    if (endpoint.startsWith("/superadmin") && superadminToken) {
+      headers["Authorization"] = `Bearer ${superadminToken}`;
+    } else if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+  }
+
+  if (devKey) {
+    headers["x-dev-bypass"] = devKey;
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
+    credentials: "include",
     headers,
   });
 
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    if (response.status === 401) {
-      // Token expired or invalid
+    if (response.status === 503) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("shopease:maintenance_503", { detail: data }));
+      }
+    }
+    if (response.status === 401 && endpoint === "/auth/me") {
+      // Primary auth token expired or invalid on verification
       localStorage.removeItem("shopease_token");
       localStorage.removeItem("shopease_user");
+    }
+    if (response.status === 401 && endpoint.startsWith("/superadmin")) {
+      // SuperAdmin session token expired or invalid
+      localStorage.removeItem("shopease_superadmin_token");
     }
     throw new ApiError(
       data.message || `Request failed with status ${response.status}`,
@@ -90,6 +119,18 @@ export const api = {
       }),
 
     getMe: () => request<{ success: boolean; user: User }>("/auth/me"),
+
+    forgotPassword: (email: string) =>
+      request<{ success: boolean; message: string; resetCode?: string }>("/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      }),
+
+    resetPassword: (payload: { email: string; code: string; newPassword: string }) =>
+      request<{ success: boolean; message: string }>("/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
   },
 
   // Products
@@ -258,7 +299,13 @@ export const api = {
 
   // AI Support & Copilot
   ai: {
-    ask: (payload: { message: string; ticketId?: string }) =>
+    ask: (payload: {
+      message: string;
+      ticketId?: string;
+      imageBase64?: string;
+      mimeType?: string;
+      channel?: "chat" | "voice_call";
+    }) =>
       request<{
         success: boolean;
         reply: string;
@@ -268,9 +315,17 @@ export const api = {
           language: string;
           extractedOrderNumber?: string;
           needsHumanEscalation: boolean;
+          sentiment?: {
+            score: number;
+            label: string;
+            status: string;
+            keyEmotions: string[];
+          };
         };
         groundedSources: string[];
         isEscalated: boolean;
+        actionPayload?: any;
+        agentThoughtProcess?: string[];
       }>("/support/ask", {
         method: "POST",
         body: JSON.stringify(payload),
@@ -281,6 +336,21 @@ export const api = {
         success: boolean;
         draftReply: string;
         summary: string;
+        structuredBrief?: {
+          coreIssue: string;
+          orderContext: string;
+          recommendedAction: string;
+        };
+        smartReplies?: Array<{
+          title: string;
+          badge: string;
+          text: string;
+        }>;
+        sentiment?: {
+          score: number;
+          label: string;
+          status: string;
+        };
       }>(`/support/tickets/${ticketId}/ai-draft`, {
         method: "POST",
       }),
@@ -395,6 +465,217 @@ export const api = {
     delete: (id: string) =>
       request<{ success: boolean }>(`/admin/knowledge/${id}`, {
         method: "DELETE",
+      }),
+  },
+
+  // Maintenance & Dev Bypass
+  maintenance: {
+    getStatus: () =>
+      request<{
+        maintenance: boolean;
+        timestamp: string;
+        isDevBypassed?: boolean;
+        isBypassed?: boolean;
+        isBypassKeyAllowed?: boolean;
+        announcementMessage?: string;
+        estimatedDowntime?: string;
+      }>("/maintenance/status"),
+    toggle: (key: string, enabled?: boolean) =>
+      request<{
+        success: boolean;
+        maintenance: boolean;
+        message: string;
+      }>(`/maintenance/toggle?key=${encodeURIComponent(key)}`, {
+        method: "POST",
+        body: JSON.stringify(enabled !== undefined ? { enabled } : {}),
+      }),
+    unlock: (key: string) =>
+      request<{
+        success: boolean;
+        message: string;
+        bypassed: boolean;
+      }>(`/dev-unlock?key=${encodeURIComponent(key)}`),
+    exit: () =>
+      request<{
+        success: boolean;
+        message: string;
+      }>("/dev-exit"),
+  },
+
+  // SuperAdmin Up & Down Operations (24/7 Access)
+  superadmin: {
+    login: (credentials: { email?: string; password?: string; key?: string; privateKey?: string } | string) =>
+      request<{
+        success: boolean;
+        token: string;
+        role: string;
+        user?: {
+          name: string;
+          email: string;
+          role: string;
+        };
+        message: string;
+      }>("/superadmin/login", {
+        method: "POST",
+        body: JSON.stringify(
+          typeof credentials === "string" ? { key: credentials } : credentials
+        ),
+      }),
+    getStatus: (token?: string) =>
+      request<{
+        success: boolean;
+        authenticated: boolean;
+        currentServerTier?: "local" | "live";
+        maintenance: boolean;
+        announcementMessage: string;
+        estimatedDowntime?: string;
+        lastToggledBy?: string;
+        lastToggledAt?: string;
+        environments?: {
+          local: {
+            name: string;
+            tier: "local";
+            maintenance: boolean;
+            allowBypassKey?: boolean;
+            announcementMessage: string;
+            estimatedDowntime?: string;
+            lastToggledBy?: string;
+            lastToggledAt?: string;
+            history?: Array<{
+              state: boolean;
+              targetEnv?: "local" | "live";
+              toggledBy: string;
+              toggledAt: string;
+              reason?: string;
+              announcementMessage?: string;
+              allowBypassKey?: boolean;
+            }>;
+          };
+          live: {
+            name: string;
+            tier: "live";
+            maintenance: boolean;
+            allowBypassKey?: boolean;
+            announcementMessage: string;
+            estimatedDowntime?: string;
+            lastToggledBy?: string;
+            lastToggledAt?: string;
+            history?: Array<{
+              state: boolean;
+              targetEnv?: "local" | "live";
+              toggledBy: string;
+              toggledAt: string;
+              reason?: string;
+              announcementMessage?: string;
+              allowBypassKey?: boolean;
+            }>;
+          };
+        };
+        history: Array<{
+          state: boolean;
+          targetEnv?: "local" | "live";
+          toggledBy: string;
+          toggledAt: string;
+          reason?: string;
+          announcementMessage?: string;
+        }>;
+        telemetry: {
+          uptimeSeconds: number;
+          environment: string;
+          currentServerTier?: "local" | "live";
+          nodeVersion: string;
+          platform: string;
+          databaseConnected: boolean;
+          blocked503Requests: number;
+          memoryUsage: {
+            heapUsedMB: number;
+            heapTotalMB: number;
+            rssMB: number;
+          };
+        };
+      }>("/superadmin/status", {
+        headers: {
+          ...(token && token.trim() ? { Authorization: `Bearer ${token.trim()}` } : {}),
+          ...(typeof window !== "undefined" && localStorage.getItem("shopease_dev_bypass")
+            ? { "x-superadmin-key": localStorage.getItem("shopease_dev_bypass")! }
+            : {}),
+        },
+      }),
+    toggle: (
+      token: string,
+      payload: {
+        active: boolean;
+        env?: "local" | "live";
+        reason?: string;
+        announcementMessage?: string;
+        estimatedDowntime?: string;
+      }
+    ) =>
+      request<{
+        success: boolean;
+        targetEnv?: "local" | "live";
+        maintenance: boolean;
+        isMaintenanceActive: boolean;
+        message: string;
+        updatedAt: string;
+      }>("/superadmin/toggle", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(typeof window !== "undefined" && localStorage.getItem("shopease_dev_bypass")
+            ? { "x-superadmin-key": localStorage.getItem("shopease_dev_bypass")! }
+            : {}),
+        },
+        body: JSON.stringify(payload),
+      }),
+    toggleBypassKey: (
+      token: string,
+      payload: {
+        env?: "local" | "live";
+        allowed?: boolean;
+        allowBypassKey?: boolean;
+      }
+    ) =>
+      request<{
+        success: boolean;
+        targetEnv: "local" | "live";
+        allowBypassKey: boolean;
+        message: string;
+      }>("/superadmin/toggle-bypass-key", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(typeof window !== "undefined" && localStorage.getItem("shopease_dev_bypass")
+            ? { "x-superadmin-key": localStorage.getItem("shopease_dev_bypass")! }
+            : {}),
+        },
+        body: JSON.stringify(payload),
+      }),
+    updateAnnouncement: (
+      token: string,
+      payload: {
+        announcementMessage: string;
+        estimatedDowntime?: string;
+        env?: "local" | "live";
+      }
+    ) =>
+      request<{
+        success: boolean;
+        targetEnv?: "local" | "live";
+        message: string;
+      }>("/superadmin/announcement", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(typeof window !== "undefined" && localStorage.getItem("shopease_dev_bypass")
+            ? { "x-superadmin-key": localStorage.getItem("shopease_dev_bypass")! }
+            : {}),
+        },
+        body: JSON.stringify(payload),
+      }),
+    logout: () =>
+      request<{ success: boolean; message: string }>("/superadmin/logout", {
+        method: "POST",
       }),
   },
 };

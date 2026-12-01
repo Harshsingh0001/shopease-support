@@ -14,6 +14,7 @@ import { getSocket } from "../../services/socket";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { getThemeStyles } from "../../utils/themeStyles";
+import { useSmoothModal } from "../../utils/useSmoothModal";
 
 interface CustomerTicketChatModalProps {
   ticket: Ticket | null;
@@ -150,7 +151,18 @@ export const CustomerTicketChatModal: React.FC<CustomerTicketChatModalProps> = (
     }
   };
 
-  if (!isOpen || !ticket) return null;
+  const { isRendered, triggerClose, modalClass, backdropClass } = useSmoothModal(isOpen && Boolean(ticket), onClose, 440);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") triggerClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, triggerClose]);
+
+  if ((!isOpen || !ticket) && !isRendered) return null;
 
   // Derive assigned agent display name
   const assignedAgentName =
@@ -159,9 +171,15 @@ export const CustomerTicketChatModal: React.FC<CustomerTicketChatModalProps> = (
       : "Priya Sharma (Support Specialist)";
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
+      {/* Backdrop */}
       <div
-        className={`w-full max-w-2xl h-[88vh] max-h-[720px] rounded-3xl border shadow-2xl flex flex-col overflow-hidden transition-all ${t.card}`}
+        onClick={triggerClose}
+        className={`fixed inset-0 bg-black/80 backdrop-blur-md ${backdropClass}`}
+      />
+
+      <div
+        className={`relative z-10 w-full max-w-2xl h-[88vh] max-h-[720px] rounded-3xl border shadow-2xl flex flex-col overflow-hidden glossy-specular ${modalClass} ${t.card}`}
       >
         {/* 1. Modal Header */}
         <div
@@ -189,7 +207,7 @@ export const CustomerTicketChatModal: React.FC<CustomerTicketChatModalProps> = (
                       ? "bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30"
                       : ticket.status === "resolved" || ticket.status === "closed"
                       ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
-                      : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                      : "bg-[#FEF3C7] text-[#18181B] border-[#FDE68A] dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30 font-black"
                   }`}
                 >
                   {ticket.status.replace("_", " ")}
@@ -214,8 +232,8 @@ export const CustomerTicketChatModal: React.FC<CustomerTicketChatModalProps> = (
 
           <button
             type="button"
-            onClick={onClose}
-            className="p-2 rounded-full hover:bg-current/10 transition active:scale-90"
+            onClick={triggerClose}
+            className="p-2 rounded-full hover:bg-current/10 transition hover:scale-105 active:scale-90"
             title="Close conversation"
           >
             <X className="w-5 h-5 opacity-70 hover:opacity-100" />
@@ -250,7 +268,7 @@ export const CustomerTicketChatModal: React.FC<CustomerTicketChatModalProps> = (
                   {/* Sender Header */}
                   <div className="flex items-center gap-1.5 text-[10px] opacity-60 mb-1 px-1">
                     {isCust ? (
-                      <span>You ({user?.name || "Aman Gupta"})</span>
+                      <span>You ({user?.name || "Harsh"})</span>
                     ) : isAgent ? (
                       <span className="font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
                         <ShieldCheck className="w-3 h-3 text-emerald-500" />
@@ -277,11 +295,11 @@ export const CustomerTicketChatModal: React.FC<CustomerTicketChatModalProps> = (
                       isCust
                         ? t.isDark
                           ? "bg-[#382f1c] text-[#f5e7bf] rounded-br-xs border border-[#554627]"
-                          : "bg-[#AB644B] text-white rounded-br-xs shadow-sm"
+                          : "bg-[#18181B] text-white rounded-br-xs shadow-xs"
                         : isAgent
                         ? t.isDark
                           ? "bg-[#1f1d19] text-neutral-100 rounded-bl-xs border border-[#3b3626]"
-                          : "bg-[#9CABB4] text-[#141c22] rounded-bl-xs border border-[#8396a1] shadow-xs"
+                          : "bg-slate-100 text-slate-800 rounded-bl-xs border border-slate-200 shadow-xs"
                         : t.isDark
                         ? "bg-[#181d24] text-blue-100 rounded-bl-xs border border-blue-900/40"
                         : "bg-blue-50 text-blue-950 rounded-bl-xs border border-blue-200"

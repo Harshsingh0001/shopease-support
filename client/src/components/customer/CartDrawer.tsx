@@ -18,8 +18,10 @@ import {
 import type { CartItem, Order } from "../../types";
 import { api } from "../../services/api";
 import { useTheme } from "../../context/ThemeContext";
+import { useAuth } from "../../context/AuthContext";
 import { getThemeStyles } from "../../utils/themeStyles";
 import { getProductEnhancement } from "../../utils/productData";
+import { AuthPromptModal } from "../common/AuthPromptModal";
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -43,12 +45,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onOpenAiChatWithOrder,
 }) => {
   const { theme } = useTheme();
+  const { user } = useAuth();
   const t = getThemeStyles(theme);
 
   const [step, setStep] = useState<"cart" | "checkout" | "confirmed">("cart");
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   // Promo code state
   const [couponCode, setCouponCode] = useState("");
@@ -104,6 +108,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const handleCheckout = async () => {
     if (cart.length === 0) return;
+    if (!user) {
+      setShowAuthModal(true);
+      return;
+    }
     setCheckoutLoading(true);
     setCheckoutError(null);
 
@@ -170,7 +178,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="p-4 sm:p-6 text-center space-y-4 my-auto">
                 <div
                   className={`w-16 h-16 rounded-3xl mx-auto flex items-center justify-center shadow-lg ${
-                    t.isDark ? "bg-[#382f1c] text-[#f5e7bf]" : "bg-[#AB644B]/15 text-[#AB644B]"
+                    t.isDark ? "bg-[#382f1c] text-[#f5e7bf]" : "bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]"
                   }`}
                 >
                   <CheckCircle className="w-9 h-9" />
@@ -301,7 +309,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           paymentMethod === pm.id
                             ? t.isDark
                               ? "bg-[#382f1c] text-[#f5e7bf] border-[#d9a83e]"
-                              : "bg-[#AB644B]/15 text-[#AB644B] border-[#AB644B]"
+                              : "bg-[#18181B] text-white border-[#18181B]"
                             : "opacity-70 hover:opacity-100"
                         }`}
                       >
@@ -482,7 +490,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               {step === "cart" ? (
                 <button
                   type="button"
-                  onClick={() => setStep("checkout")}
+                  onClick={() => {
+                    if (!user) {
+                      setShowAuthModal(true);
+                      return;
+                    }
+                    setStep("checkout");
+                  }}
                   className={`w-full py-3 rounded-2xl text-xs font-black flex items-center justify-center gap-2 shadow-xl active:scale-95 transition ${t.primaryButton}`}
                 >
                   <span>Proceed to Checkout</span>
@@ -508,6 +522,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           )}
         </div>
       </div>
+
+      {/* Guest Checkout Login / Signup Prompt Modal */}
+      <AuthPromptModal
+        isOpen={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        mode="checkout"
+        cartCount={cart.length}
+        cartTotal={total}
+      />
     </div>
   );
 };

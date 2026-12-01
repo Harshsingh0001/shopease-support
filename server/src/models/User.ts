@@ -1,6 +1,6 @@
 import mongoose, { Schema, type Document } from "mongoose";
 
-export type UserRole = "customer" | "agent" | "supervisor" | "admin";
+export type UserRole = "customer" | "agent" | "supervisor" | "admin" | "superadmin";
 export type UserLanguage = "en" | "hi" | "hinglish";
 export type UserStatus = "active" | "suspended";
 
@@ -13,6 +13,8 @@ export interface IUser extends Document {
   status: UserStatus;
   preferredLanguage: UserLanguage;
   isVerified: boolean;
+  resetPasswordToken?: string;
+  resetPasswordExpires?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -48,7 +50,7 @@ const userSchema = new Schema<IUser>(
     },
     role: {
       type: String,
-      enum: ["customer", "agent", "supervisor", "admin"],
+      enum: ["customer", "agent", "supervisor", "admin", "superadmin"],
       default: "customer",
       index: true,
     },
@@ -66,6 +68,14 @@ const userSchema = new Schema<IUser>(
     isVerified: {
       type: Boolean,
       default: false,
+    },
+    resetPasswordToken: {
+      type: String,
+      select: false,
+    },
+    resetPasswordExpires: {
+      type: Date,
+      select: false,
     },
   },
   {

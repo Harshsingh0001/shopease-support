@@ -9,6 +9,8 @@ interface RetrieveContextParams {
   intent: CustomerIntent;
   extractedOrderNumber?: string;
   queryText: string;
+  imageBase64?: string;
+  mimeType?: string;
 }
 
 /**
@@ -19,6 +21,8 @@ export const retrieveGroundingContext = async ({
   intent,
   extractedOrderNumber,
   queryText,
+  imageBase64,
+  mimeType,
 }: RetrieveContextParams): Promise<GroundingContext> => {
   // 1. Fetch Customer Profile
   const isValidCustomer = Boolean(customerId && mongoose.isValidObjectId(customerId));
@@ -33,8 +37,13 @@ export const retrieveGroundingContext = async ({
 
   // 2. Fetch Order Details if an order number was explicitly mentioned
   if (extractedOrderNumber) {
+    const cleanNum = extractedOrderNumber.toUpperCase().replace(/^ORD-?/, "");
     const order = await Order.findOne({
-      orderNumber: extractedOrderNumber.toUpperCase(),
+      $or: [
+        { orderNumber: `ORD-${cleanNum}` },
+        { orderNumber: extractedOrderNumber.toUpperCase() },
+        { orderNumber: cleanNum },
+      ],
     }).lean();
 
     if (order) {
@@ -140,11 +149,29 @@ export const retrieveGroundingContext = async ({
   if (targetCategory) {
     policyFilter.category = targetCategory;
   } else {
-    // Keyword search in published articles
-    policyFilter.$or = [
-      { title: { $regex: queryText.split(" ")[0] || "return", $options: "i" } },
-      { body: { $regex: queryText.split(" ")[0] || "shipping", $options: "i" } },
+    // Only search policies if query contains policy, return, refund, or shipping keywords
+    const policyKeywords = [
+      "shipping", "delivery", "dispatch", "courier", "timeline",
+      "return", "replacement", "exchange", "damage", "defective",
+      "refund", "money", "bank", "sla", "upi", "card",
+      "warranty", "guarantee", "authenticity", "genuine",
+      "account", "password", "security", "privacy", "policy", "guidelines"
     ];
+
+    const matchedKeyword = policyKeywords.find((kw) =>
+      queryText.toLowerCase().includes(kw)
+    );
+
+    if (matchedKeyword) {
+      policyFilter.$or = [
+        { tags: { $in: [matchedKeyword] } },
+        { title: { $regex: matchedKeyword, $options: "i" } },
+        { body: { $regex: matchedKeyword, $options: "i" } },
+      ];
+    } else {
+      // No policy keyword matched: do NOT arbitrarily attach an unrelated policy!
+      policyFilter._id = null;
+    }
   }
 
   const articles = await KnowledgeArticle.find(policyFilter)
@@ -164,5 +191,7 @@ export const retrieveGroundingContext = async ({
     orderData,
     recentOrders,
     relevantPolicies,
+    imageBase64,
+    mimeType,
   };
 };

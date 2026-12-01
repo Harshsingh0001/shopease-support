@@ -1,6 +1,6 @@
 import mongoose, { Schema, type Document } from "mongoose";
 
-export type MessageSenderRole = "customer" | "agent" | "admin" | "ai" | "system";
+export type MessageSenderRole = "customer" | "agent" | "supervisor" | "admin" | "superadmin" | "ai" | "system";
 export type MessageVisibility = "customer" | "internal_note";
 
 export interface IMessage extends Document {
@@ -11,6 +11,7 @@ export interface IMessage extends Document {
   sender?: MessageSenderRole;
   body: string;
   content?: string;
+  imageUrl?: string;
   visibility: MessageVisibility;
   createdAt: Date;
   updatedAt: Date;
@@ -35,12 +36,12 @@ const messageSchema = new Schema<IMessage>(
     },
     senderRole: {
       type: String,
-      enum: ["customer", "agent", "admin", "ai", "system"],
+      enum: ["customer", "agent", "supervisor", "admin", "superadmin", "ai", "system"],
       default: "customer",
     },
     sender: {
       type: String,
-      enum: ["customer", "agent", "admin", "ai", "system"],
+      enum: ["customer", "agent", "supervisor", "admin", "superadmin", "ai", "system"],
     },
     body: {
       type: String,
@@ -51,6 +52,10 @@ const messageSchema = new Schema<IMessage>(
       type: String,
       trim: true,
       maxlength: [5000, "Message cannot exceed 5000 characters"],
+    },
+    imageUrl: {
+      type: String,
+      default: null,
     },
     visibility: {
       type: String,

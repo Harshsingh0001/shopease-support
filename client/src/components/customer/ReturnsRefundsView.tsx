@@ -162,7 +162,7 @@ export const ReturnsRefundsView: React.FC<ReturnsRefundsViewProps> = ({
     .reduce((sum, r) => sum + (r.refundAmount || 0), 0);
 
   return (
-    <div className="w-full max-w-[1600px] mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6">
+    <div className="w-full max-w-[1600px] mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6 pb-28 sm:pb-32">
       {/* Top Banner Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>

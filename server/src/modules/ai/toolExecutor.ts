@@ -64,7 +64,7 @@ export const executeCancelApprovalRequest = async (
   }
 
   // Create an official staff-facing cancellation approval ticket
-  const ticketNumber = `TKT-CANC-${Math.floor(1000 + Math.random() * 9000)}`;
+  const ticketNumber = `TKT-CANC-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 90)}`;
   let ticket;
   if (isValidCust) {
     ticket = await Ticket.create({
@@ -101,14 +101,14 @@ export const executeCancelApprovalRequest = async (
     actionType: "cancellation_approval_request",
     message: `As an AI assistant, I operate on read-only safety guardrails and cannot cancel orders or disburse refunds autonomously. I have raised an official **Cancellation Approval Request** (${
       ticket?.ticketNumber || "TKT-APPROVAL"
-    }) for order **${order.orderNumber}** and assigned it to our support specialists. Support Agent Priya Sharma has been notified to review and approve your cancellation.`,
+    }) for order **${order.orderNumber}** and assigned it to our support specialists. Our human support operations team has been notified to review and approve your cancellation.`,
     data: {
       orderNumber: order.orderNumber,
       ticketNumber: ticket?.ticketNumber || ticketNumber,
       status: "pending_human_approval",
       currentOrderStatus: order.status,
       totalAmount: order.totalAmount,
-      assignedAgent: "Priya Sharma (Support Specialist)",
+      assignedAgent: "Human Support Operations Team",
       requestedAt: new Date().toISOString(),
       actionRequired: "Awaiting staff verification & banking gateway authorization",
     },
@@ -158,7 +158,7 @@ export const executeChangeAddressApprovalRequest = async (
     .trim();
 
   // Create an official staff-facing address change ticket
-  const ticketNumber = `TKT-ADDR-${Math.floor(1000 + Math.random() * 9000)}`;
+  const ticketNumber = `TKT-ADDR-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 90)}`;
   let ticket;
   if (isValidCust) {
     ticket = await Ticket.create({
@@ -220,7 +220,7 @@ export const executeTransferToAgent = async (
   reason?: string
 ): Promise<ToolExecutionResult> => {
   const isValidCust = Boolean(customerId && mongoose.isValidObjectId(customerId));
-  const ticketNumber = `TKT-ESC-${Math.floor(1000 + Math.random() * 9000)}`;
+  const ticketNumber = `TKT-ESC-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 90)}`;
   let createdTicketId: string | undefined;
   let assignedAgentName = "Priya Sharma";
 
@@ -271,11 +271,11 @@ export const executeTransferToAgent = async (
   return {
     success: true,
     actionType: "agent_transfer",
-    message: `I am transferring this conversation to human support operations right away. Support specialist ${assignedAgentName} has been alerted in the CRM queue and will assist you shortly.`,
+    message: `I am transferring this conversation to human support operations right away. An available support specialist has been alerted in the CRM queue and once accepted, their details will appear here to assist you.`,
     data: {
       ticketId: createdTicketId,
       ticketNumber,
-      assignedAgent: assignedAgentName,
+      assignedAgent: "Pending Agent Acceptance",
       role: "Support Specialist",
       status: "agent_alerted",
       queue: "Live Human Queue",
@@ -378,7 +378,7 @@ export const executeGetInvoice = async (
 };
 
 /**
- * Read-Only Tool: Semantic Product Search
+ * Read-Only Tool: Semantic Product Search with Price Sorting & Category Filtering
  */
 export const executeProductSearch = async (
   queryText: string,
@@ -387,38 +387,76 @@ export const executeProductSearch = async (
   const filter: Record<string, any> = { active: true };
 
   const lower = queryText.toLowerCase();
-  let categoryHint = "";
+  // Match specific product keywords in name, category, or description
+  const keywords = [
+    "headphone", "audio", "earphone", "earbuds", "anc", "bluetooth",
+    "watch", "wearable", "smart watch", "fitness",
+    "shoe", "footwear", "running", "sneaker",
+    "jacket", "apparel", "clothing", "denim", "shirt",
+    "backpack", "bag", "accessory", "accessories",
+    "keyboard", "mouse", "electronics", "gaming"
+  ];
 
-  if (lower.includes("audio") || lower.includes("headphone") || lower.includes("earphone") || lower.includes("anc")) {
-    categoryHint = "audio";
-  } else if (lower.includes("watch") || lower.includes("wearable")) {
-    categoryHint = "wearables";
-  } else if (lower.includes("shoe") || lower.includes("footwear")) {
-    categoryHint = "footwear";
-  } else if (lower.includes("bag") || lower.includes("backpack") || lower.includes("gear")) {
-    categoryHint = "accessories";
+  const matchedKw = keywords.find((k) => lower.includes(k));
+
+  if (matchedKw) {
+    filter.$or = [
+      { name: new RegExp(matchedKw, "i") },
+      { category: new RegExp(matchedKw, "i") },
+      { description: new RegExp(matchedKw, "i") },
+    ];
   }
 
-  if (categoryHint) {
-    filter.category = new RegExp(categoryHint, "i");
+  // Extract budget or price limit from text (e.g. "under 2000", "below 5000", "< 3000")
+  let priceLimit = maxPrice;
+  const underMatch = queryText.match(/(?:under|below|less than|<|sub)\s*(?:₹|rs\.?|inr)?\s*(\d+)/i);
+  if (underMatch) {
+    priceLimit = parseInt(underMatch[1], 10);
   }
 
-  if (maxPrice && maxPrice > 0) {
-    filter.price = { $lte: maxPrice };
+  if (priceLimit && priceLimit > 0) {
+    filter.price = { $lte: priceLimit };
   }
 
-  let products = await Product.find(filter).sort({ rating: -1 }).limit(4).lean();
+  // Detect sorting preferences: cheapest vs premium
+  const isCheapest =
+    lower.includes("cheap") ||
+    lower.includes("lowest") ||
+    lower.includes("sasta") ||
+    lower.includes("affordable") ||
+    lower.includes("budget") ||
+    lower.includes("least expensive");
+
+  const isExpensive =
+    lower.includes("expensive") ||
+    lower.includes("highest") ||
+    lower.includes("costliest") ||
+    lower.includes("premium") ||
+    lower.includes("mehanga");
+
+  let sortOption: Record<string, 1 | -1> = { rating: -1 };
+  if (isCheapest) {
+    sortOption = { price: 1 };
+  } else if (isExpensive) {
+    sortOption = { price: -1 };
+  }
+
+  let products = await Product.find(filter).sort(sortOption).limit(4).lean();
 
   if (products.length === 0) {
-    products = await Product.find({ active: true }).sort({ rating: -1 }).limit(4).lean();
+    // Fallback: If category filter was too narrow with price limit, relax category
+    products = await Product.find({ active: true }).sort(sortOption).limit(4).lean();
   }
 
   return {
     success: true,
     actionType: "product_recommendations",
-    message: `Found ${products.length} verified products with 1-year brand warranty and doorstep returns.`,
+    message: isCheapest
+      ? `Found our most affordable verified products starting from ₹${products[0]?.price || 0}.`
+      : `Found ${products.length} verified products with 1-year brand warranty and doorstep returns.`,
     data: {
       query: queryText,
+      isCheapest,
       products: products.map((p) => ({
         _id: p._id.toString(),
         name: p.name,

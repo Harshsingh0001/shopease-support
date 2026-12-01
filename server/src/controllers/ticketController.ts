@@ -273,7 +273,7 @@ export const getTicketById = async (
 
     // Ownership check: Customer can only view their own ticket
     const isOwner = ticket.customerId.toString() === req.user!.id;
-    const isStaff = req.user!.role === "agent" || req.user!.role === "admin";
+    const isStaff = req.user!.role === "agent" || req.user!.role === "supervisor" || req.user!.role === "admin";
 
     if (!isOwner && !isStaff) {
       return next(AppError.forbidden("You do not have permission to view this ticket"));
@@ -316,7 +316,7 @@ export const updateTicket = async (
     }
 
     const isOwner = ticket.customerId.toString() === req.user!.id;
-    const isStaff = req.user!.role === "agent" || req.user!.role === "admin";
+    const isStaff = req.user!.role === "agent" || req.user!.role === "supervisor" || req.user!.role === "admin";
 
     // Customers can ONLY mark their own ticket as closed/resolved
     if (!isStaff) {
@@ -416,7 +416,7 @@ export const getTicketMessages = async (
     }
 
     const isOwner = ticket.customerId.toString() === req.user!.id;
-    const isStaff = req.user!.role === "agent" || req.user!.role === "admin";
+    const isStaff = req.user!.role === "agent" || req.user!.role === "supervisor" || req.user!.role === "admin";
 
     if (!isOwner && !isStaff) {
       return next(AppError.forbidden("You do not have permission to access this ticket's messages"));
@@ -466,7 +466,7 @@ export const sendTicketMessage = async (
     }
 
     const isOwner = ticket.customerId.toString() === req.user!.id;
-    const isStaff = req.user!.role === "agent" || req.user!.role === "admin";
+    const isStaff = req.user!.role === "agent" || req.user!.role === "supervisor" || req.user!.role === "admin";
 
     if (!isOwner && !isStaff) {
       return next(AppError.forbidden("You do not have permission to post messages to this ticket"));

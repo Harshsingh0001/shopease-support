@@ -1,4 +1,4 @@
-export type UserRole = "customer" | "agent" | "supervisor" | "admin";
+export type UserRole = "customer" | "agent" | "supervisor" | "admin" | "superadmin";
 export type UserLanguage = "en" | "hi" | "hinglish";
 
 export interface User {
@@ -97,6 +97,15 @@ export interface Ticket {
   priority: TicketPriority;
   status: TicketStatus;
   channel: "web_chat" | "email" | "voice";
+  sentimentScore?: number;
+  sentimentLabel?: string;
+  handoverBrief?: {
+    keyIssue: string;
+    frustrationReason: string;
+    suggestedDiffusal: string;
+    customerMood: string;
+    aiSummary: string;
+  };
   lastMessageAt: string;
   createdAt: string;
   updatedAt: string;
@@ -112,6 +121,7 @@ export interface Message {
   };
   senderRole: "customer" | "agent" | "admin" | "ai" | "system";
   body: string;
+  imageUrl?: string;
   visibility: "customer" | "internal_note";
   createdAt: string;
 }

@@ -70,6 +70,14 @@ export const CategoryFilter: React.FC<CategoryFilterProps> = ({
     return <Layers className="w-3.5 h-3.5" />;
   };
 
+  const getCategoryLabel = (cat: string) => {
+    const normalized = cat.toLowerCase();
+    if (normalized === "apparel") return "Clothing";
+    if (normalized === "wearables") return "Watches";
+    if (normalized === "footwear") return "Shoes";
+    return cat;
+  };
+
   const priceOptions = [
     { id: "all", label: "All Prices" },
     { id: "under_2000", label: "Under ₹2,000" },
@@ -107,9 +115,10 @@ export const CategoryFilter: React.FC<CategoryFilterProps> = ({
           <button
             type="button"
             onClick={() => onSelectCategory("all")}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 active:scale-95 ${
+            aria-pressed={selectedCategory === "all"}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] flex items-center gap-1.5 active:scale-95 ${
               selectedCategory === "all"
-                ? t.primaryButton
+                ? `${t.primaryButton} animate-category-tab`
                 : `${t.secondaryButton} opacity-75 hover:opacity-100`
             }`}
           >
@@ -124,14 +133,15 @@ export const CategoryFilter: React.FC<CategoryFilterProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => onSelectCategory(cat)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 capitalize active:scale-95 ${
+                aria-pressed={isSelected}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] flex items-center gap-1.5 capitalize active:scale-95 smooth-spring ${
                   isSelected
-                    ? t.primaryButton
-                    : `${t.secondaryButton} opacity-75 hover:opacity-100`
+                    ? `${t.primaryButton} shadow-md animate-category-tab`
+                    : `${t.secondaryButton} opacity-75 hover:opacity-100 hover:shadow-xs`
                 }`}
               >
                 {getCategoryIcon(cat)}
-                <span>{cat}</span>
+                <span>{getCategoryLabel(cat)}</span>
               </button>
             );
           })}
@@ -163,13 +173,13 @@ export const CategoryFilter: React.FC<CategoryFilterProps> = ({
                 inStockOnly
                   ? t.isDark
                     ? "bg-[#382f1c] text-[#f5e7bf] border-[#d9a83e]/50"
-                    : "bg-[#AB644B]/15 text-[#AB644B] border-[#AB644B]/30"
+                    : "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]"
                   : `${t.secondaryButton} opacity-70 hover:opacity-100`
               }`}
             >
               <div
                 className={`w-3.5 h-3.5 rounded flex items-center justify-center border ${
-                  inStockOnly ? (t.isDark ? "bg-amber-500 border-amber-500 text-stone-950" : "bg-[#AB644B] border-[#AB644B] text-white") : "border-current/30"
+                  inStockOnly ? (t.isDark ? "bg-amber-500 border-amber-500 text-stone-950" : "bg-[#18181B] border-[#18181B] text-white") : "border-current/30"
                 }`}
               >
                 {inStockOnly && <Check className="w-3 h-3 stroke-[3]" />}

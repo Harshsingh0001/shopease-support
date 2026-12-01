@@ -137,10 +137,10 @@ const runVoiceTests = async () => {
       inboundRes.body.includes("<Response>") &&
       inboundRes.body.includes("ShopEase AI customer assistant") &&
       inboundRes.body.includes("recorded for quality and support purposes") &&
-      inboundRes.body.includes("Hello Aman Gupta!") &&
+      inboundRes.body.includes("Hello Harsh!") &&
       inboundRes.body.includes("<Gather")
     ) {
-      console.log("  ✅ Passed: TwiML generated, regulatory AI disclosure present, caller recognized as Aman Gupta.");
+      console.log("  ✅ Passed: TwiML generated, regulatory AI disclosure present, caller recognized as Harsh.");
       passedTests++;
     } else {
       console.error("  ❌ Failed Inbound Webhook response:", inboundRes.body);
@@ -163,7 +163,7 @@ const runVoiceTests = async () => {
     if (
       jsonInboundRes.statusCode === 200 &&
       jsonInboundRes.json?.success === true &&
-      jsonInboundRes.json?.callerName === "Aman Gupta" &&
+      jsonInboundRes.json?.callerName === "Harsh" &&
       jsonInboundRes.json?.disclosure.includes("ShopEase AI customer assistant")
     ) {
       console.log("  ✅ Passed: JSON response returned with caller identity and disclosure.");

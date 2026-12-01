@@ -65,11 +65,11 @@ export const handleInboundCall = async (
     const preferredLang = matchedUser?.preferredLanguage || "en";
 
     const disclosureText =
-      "Welcome to ShopEase Support. This call is answered by ShopEase AI customer assistant and may be recorded for quality and support purposes.";
+      "Welcome to ShopEase Support. This call is answered by Biraa, your ShopEase AI customer assistant and may be recorded for quality and support purposes.";
 
     const greetingText = matchedUser
-      ? `Hello ${callerName}! How can I assist you with your orders or returns today?`
-      : "How can I help you with your order, delivery, or return today?";
+      ? `Hello ${callerName}! I am Biraa. How can I assist you with your orders or returns today?`
+      : "Hello! I am Biraa. How can I help you with your order, delivery, or return today?";
 
     // Create or initialize the CallLog session
     let callLog = await CallLog.findOne({ callSid });
@@ -257,6 +257,7 @@ export const handleProcessSpeech = async (
     const aiResult = await processCustomerQuery({
       customerId: customerId || "",
       message: speechResult,
+      channel: "voice_call",
     });
 
     const replyText = aiResult.reply;
@@ -500,5 +501,73 @@ export const getCallLogById = async (
     });
   } catch (error) {
     next(error);
+  }
+};
+
+/**
+ * In-memory LRU cache for generated Indian female voice audio
+ */
+const ttsCache = new Map<string, Buffer>();
+
+/**
+ * GET /api/v1/voice/tts
+ * Streams the authentic Indian female voice matching heera_indian_english.mp3
+ */
+export const handleTtsStream = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const rawText = String(req.query.text || "").trim();
+    if (!rawText) {
+      res.status(400).json({ error: "Text query parameter required" });
+      return;
+    }
+
+    const cleaned = rawText
+      .replace(/```[\s\S]*?```/g, "")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/https?:\/\/[^\s]+/g, "")
+      .replace(/[*_#~>]/g, "")
+      .replace(/[\u2022\u25cf\u25aa\u25a0\u2705\u274c\u{1f4e6}\u{1f680}\u2b50\u{1f6cb}\ufe0f\u{1f4a1}\u{1f527}\u26a0\ufe0f\u2728\u{1f4f8}\u{1f4de}]/gu, "")
+      .replace(/ORD-(\d+)/g, "ORD $1")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const isHindi = /[\u0900-\u097F]/.test(cleaned);
+    const lang = req.query.lang ? String(req.query.lang) : (isHindi ? "hi" : "en-IN");
+    const cacheKey = `${lang}:${cleaned.toLowerCase()}`;
+
+    if (ttsCache.has(cacheKey)) {
+      const cached = ttsCache.get(cacheKey)!;
+      res.setHeader("Content-Type", "audio/mpeg");
+      res.setHeader("Content-Length", cached.length.toString());
+      res.setHeader("Cache-Control", "public, max-age=86400");
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      res.send(cached);
+      return;
+    }
+
+    const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${lang}&client=tw-ob&q=${encodeURIComponent(cleaned.slice(0, 500))}`;
+
+    const upstream = await fetch(ttsUrl, {
+      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" },
+    });
+
+    if (!upstream.ok) {
+      res.status(502).json({ error: "TTS upstream unavailable" });
+      return;
+    }
+
+    const audioBuf = Buffer.from(await upstream.arrayBuffer());
+    if (ttsCache.size < 500) {
+      ttsCache.set(cacheKey, audioBuf);
+    }
+
+    res.setHeader("Content-Type", "audio/mpeg");
+    res.setHeader("Content-Length", audioBuf.length.toString());
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.send(audioBuf);
+  } catch (err: any) {
+    res.status(500).json({ error: "TTS generation error", details: err?.message });
   }
 };

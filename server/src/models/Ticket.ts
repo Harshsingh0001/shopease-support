@@ -30,6 +30,15 @@ export interface ITicket extends Document {
   status: TicketStatus;
   channel: TicketChannel;
   language: UserLanguage;
+  sentimentScore?: number;
+  sentimentLabel?: string;
+  handoverBrief?: {
+    keyIssue: string;
+    frustrationReason: string;
+    suggestedDiffusal: string;
+    customerMood: string;
+    aiSummary: string;
+  };
   lastMessageAt: Date;
   resolvedAt?: Date;
   closedAt?: Date;
@@ -105,6 +114,21 @@ const ticketSchema = new Schema<ITicket>(
       type: String,
       enum: ["en", "hi", "hinglish"],
       default: "en",
+    },
+    sentimentScore: {
+      type: Number,
+      default: 20,
+    },
+    sentimentLabel: {
+      type: String,
+      default: "neutral",
+    },
+    handoverBrief: {
+      keyIssue: { type: String },
+      frustrationReason: { type: String },
+      suggestedDiffusal: { type: String },
+      customerMood: { type: String },
+      aiSummary: { type: String },
     },
     lastMessageAt: {
       type: Date,

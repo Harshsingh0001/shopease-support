@@ -258,7 +258,7 @@ export const TelephonyVoiceView: React.FC = () => {
                     onClick={() => setSimPhone("+919876543210")}
                     className={`px-2 py-1 rounded-lg border text-[11px] ${t.secondaryButton}`}
                   >
-                    Aman (+919876543210)
+                    Harsh (+919876543210)
                   </button>
                   <button
                     type="button"

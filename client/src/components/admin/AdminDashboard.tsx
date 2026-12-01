@@ -1,20 +1,22 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import {
-  ShoppingBag,
-  AlertTriangle,
-  Sparkles,
-  Package,
-  Activity,
-  TrendingUp,
+  MessageSquare,
   Clock,
   CheckCircle2,
+  Timer,
+  Sparkles,
+  TrendingUp,
+  TrendingDown,
   Users,
-  Play,
-  Pause,
-  RefreshCw,
   Award,
+  ArrowRight,
+  ChevronDown,
+  Mail,
+  Globe,
+  MessageCircle,
 } from "lucide-react";
 import type { Order, Ticket, Product } from "../../types";
+import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { getThemeStyles } from "../../utils/themeStyles";
 
@@ -25,915 +27,777 @@ interface AdminDashboardProps {
   onNavigateToTab: (tab: any) => void;
 }
 
-type TimeRange = "today" | "7d" | "30d" | "90d";
-type MetricView = "volume" | "revenue";
-
-interface TrendPoint {
-  label: string;
-  tickets: number;
-  aiResolved: number;
-  revenue: number;
-  latencyMs: number;
-}
-
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
-  orders,
-  tickets,
-  products,
+  orders: _orders,
+  tickets: _tickets,
+  products: _products,
   onNavigateToTab,
 }) => {
+  const { user } = useAuth();
   const { theme } = useTheme();
   const t = getThemeStyles(theme);
 
-  // Time Range & Metric Toggle
-  const [timeRange, setTimeRange] = useState<TimeRange>("7d");
-  const [metricView, setMetricView] = useState<MetricView>("volume");
+  // Time Range & Chart Hover state
+  const [timeRange, setTimeRange] = useState<string>("7d");
+  const [hoveredDay, setHoveredDay] = useState<number | null>(3); // Default hover on Thursday (index 3) like in screenshot
+  const [activeAiActivityIndex, setActiveAiActivityIndex] = useState(0);
 
-  // Chart Interactive Hover States
-  const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(null);
-  const [hoveredSlice, setHoveredSlice] = useState<string | null>(null);
-  const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
-  const [hoveredBarIndex, setHoveredBarIndex] = useState<number | null>(null);
+  // 1. Relay 7-Day Conversation Volume (Incoming vs Resolved)
+  const volumeData = [
+    { day: "Mon", incoming: 220, resolved: 100 },
+    { day: "Tue", incoming: 320, resolved: 240 },
+    { day: "Wed", incoming: 290, resolved: 330 },
+    { day: "Thu", incoming: 460, resolved: 310 }, // Highlighted Thursday peak
+    { day: "Fri", incoming: 340, resolved: 370 },
+    { day: "Sat", incoming: 180, resolved: 110 },
+    { day: "Sun", incoming: 130, resolved: 90 },
+  ];
 
-  // Live Stream Pause / Resume
-  const [isStreamLive, setIsStreamLive] = useState(true);
-  const [streamFilter, setStreamFilter] = useState<"all" | "ai" | "order" | "ticket">("all");
-
-  // Agent Table Sort
-  const [agentSortBy, setAgentSortBy] = useState<"tickets" | "resolution" | "csat">("tickets");
-
-  const openTickets = tickets.filter((tkt) => tkt.status === "open").length;
-  const inProgressTickets = tickets.filter((tkt) => tkt.status === "in_progress").length;
-  const resolvedTickets = tickets.filter((tkt) => tkt.status === "resolved" || tkt.status === "closed").length;
-  const totalRevenue = orders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-
-  // Dynamic Trend Points based on selected Time Range
-  const trendData: Record<TimeRange, TrendPoint[]> = useMemo(() => {
-    return {
-      today: [
-        { label: "09:00", tickets: 18, aiResolved: 17, revenue: 24500, latencyMs: 780 },
-        { label: "11:00", tickets: 42, aiResolved: 40, revenue: 68000, latencyMs: 810 },
-        { label: "13:00", tickets: 65, aiResolved: 61, revenue: 112000, latencyMs: 840 },
-        { label: "15:00", tickets: 88, aiResolved: 83, revenue: 145000, latencyMs: 790 },
-        { label: "17:00", tickets: 110, aiResolved: 104, revenue: 198000, latencyMs: 815 },
-        { label: "19:00", tickets: 74, aiResolved: 70, revenue: 132000, latencyMs: 825 },
-        { label: "21:00", tickets: 35, aiResolved: 33, revenue: 54000, latencyMs: 805 },
-      ],
-      "7d": [
-        { label: "Mon", tickets: 142, aiResolved: 134, revenue: 215000, latencyMs: 810 },
-        { label: "Tue", tickets: 168, aiResolved: 159, revenue: 278000, latencyMs: 825 },
-        { label: "Wed", tickets: 195, aiResolved: 184, revenue: 340000, latencyMs: 795 },
-        { label: "Thu", tickets: 182, aiResolved: 171, revenue: 295000, latencyMs: 830 },
-        { label: "Fri", tickets: 224, aiResolved: 212, revenue: 412000, latencyMs: 805 },
-        { label: "Sat", tickets: 260, aiResolved: 246, revenue: 498000, latencyMs: 815 },
-        { label: "Sun", tickets: 238, aiResolved: 224, revenue: 445000, latencyMs: 820 },
-      ],
-      "30d": [
-        { label: "Week 1", tickets: 980, aiResolved: 924, revenue: 1650000, latencyMs: 812 },
-        { label: "Week 2", tickets: 1140, aiResolved: 1075, revenue: 1940000, latencyMs: 820 },
-        { label: "Week 3", tickets: 1280, aiResolved: 1208, revenue: 2210000, latencyMs: 805 },
-        { label: "Week 4", tickets: 1410, aiResolved: 1332, revenue: 2480000, latencyMs: 818 },
-      ],
-      "90d": [
-        { label: "Month 1", tickets: 4200, aiResolved: 3950, revenue: 7100000, latencyMs: 822 },
-        { label: "Month 2", tickets: 4850, aiResolved: 4570, revenue: 8400000, latencyMs: 815 },
-        { label: "Month 3", tickets: 5600, aiResolved: 5280, revenue: 9950000, latencyMs: 808 },
-      ],
-    };
-  }, []);
-
-  const activeTrendPoints = trendData[timeRange];
-
-  // Resolution Channels Breakdown
-  const resolutionChannels = [
+  // 2. Recent Conversations (Omni-channel Queue matching screenshot)
+  const recentConversations = [
     {
-      id: "ai",
-      label: "AI Autonomous (Grounded RAG)",
-      percentage: 94.2,
-      count: 1482,
-      color: theme === "dark" ? "#d9a83e" : "#AB644B",
-      accentBg: theme === "dark" ? "bg-[#d9a83e]/15 text-[#f5e7bf]" : "bg-[#AB644B]/15 text-[#AB644B]",
+      id: 1,
+      customer: "Bessie Cooper",
+      subject: "Where is my order?",
+      channel: "WhatsApp",
+      channelIcon: MessageCircle,
+      channelColor: "text-emerald-500",
+      status: "Open",
+      statusStyle: "bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30",
+      time: "2m ago",
+      category: "Shipping",
+      priority: "High",
+      sentiment: "Neutral",
     },
     {
-      id: "human",
-      label: "Frontline Agent Handled",
-      percentage: 4.6,
-      count: 72,
-      color: "#3b82f6",
-      accentBg: "bg-blue-500/15 text-blue-500",
+      id: 2,
+      customer: "Brooklyn Simmons",
+      subject: "Payment failed",
+      channel: "Website",
+      channelIcon: Globe,
+      channelColor: "text-indigo-500",
+      status: "Resolved",
+      statusStyle: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30",
+      time: "8m ago",
+      category: "Payment",
+      priority: "Normal",
+      sentiment: "Happy",
     },
     {
-      id: "escalated",
-      label: "Supervisor Escalated",
-      percentage: 1.2,
-      count: 19,
-      color: "#f59e0b",
-      accentBg: "bg-amber-500/15 text-amber-500",
+      id: 3,
+      customer: "Eleanor Pena",
+      subject: "Refund request",
+      channel: "Email",
+      channelIcon: Mail,
+      channelColor: "text-amber-500",
+      status: "Pending",
+      statusStyle: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30",
+      time: "14m ago",
+      category: "Refund",
+      priority: "Urgent",
+      sentiment: "Frustrated",
+    },
+    {
+      id: 4,
+      customer: "Darlene Robertson",
+      subject: "Can't login",
+      channel: "WhatsApp",
+      channelIcon: MessageCircle,
+      channelColor: "text-emerald-500",
+      status: "Open",
+      statusStyle: "bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30",
+      time: "21m ago",
+      category: "Technical",
+      priority: "Normal",
+      sentiment: "Neutral",
+    },
+    {
+      id: 5,
+      customer: "Harsh",
+      subject: "Headphones transit tracking",
+      channel: "Website",
+      channelIcon: Globe,
+      channelColor: "text-indigo-500",
+      status: "Open",
+      statusStyle: "bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30",
+      time: "Just now",
+      category: "Shipping",
+      priority: "High",
+      sentiment: "Positive",
     },
   ];
 
-  // Top Ticket Categories
-  const categoryBreakdown = [
-    { name: "Order Tracking & Delhivery AWB", count: 542, pct: 38, avgResolution: "18s" },
-    { name: "Return Claims & Doorstep Pickup", count: 371, pct: 26, avgResolution: "42s" },
-    { name: "Hardware Defect & 1-Yr Warranty", count: 228, pct: 16, avgResolution: "1m 15s" },
-    { name: "Payment Debited / GST Invoice", count: 171, pct: 12, avgResolution: "35s" },
-    { name: "Product Specs & Compatibility", count: 114, pct: 8, avgResolution: "12s" },
+  // 3. Tickets by Category (ResolveAI Semantic Classification)
+  const categories = [
+    { name: "Shipping", count: 128, color: "bg-indigo-600", width: "95%" },
+    { name: "Payment", count: 86, color: "bg-blue-500", width: "65%" },
+    { name: "Refund", count: 64, color: "bg-emerald-500", width: "48%" },
+    { name: "Order", count: 52, color: "bg-amber-500", width: "40%" },
+    { name: "Technical", count: 41, color: "bg-cyan-500", width: "30%" },
+    { name: "Login", count: 28, color: "bg-pink-500", width: "22%" },
   ];
 
-  // Agent Productivity Scorecard
+  // 4. AI Activity Feed (Carousel items)
+  const aiActivities = [
+    {
+      id: 1,
+      title: "Assigned Bessie Cooper to Theresa Webb",
+      time: "2m ago",
+      badge: "Smart Dispatch",
+    },
+    {
+      id: 2,
+      title: "Auto-triaged ticket #ORD-1006 with Delhivery GPS Telemetry",
+      time: "4m ago",
+      badge: "Real-time Telemetry",
+    },
+    {
+      id: 3,
+      title: "Generated GST Tax Invoice INV-ORD-1001 for Harsh",
+      time: "6m ago",
+      badge: "Finance Autonomous Tool",
+    },
+    {
+      id: 4,
+      title: "Auto-escalated ticket #TKT-1001 due to Frustrated Sentiment",
+      time: "9m ago",
+      badge: "Sentiment Alert",
+    },
+  ];
+
+  // 5. Agent Productivity Scorecard (for Supervisor & Admin)
   const agentScorecards = [
     {
-      name: "ShopEase Grounded AI Copilot",
-      role: "Autonomous RAG Engine",
-      ticketsHandled: 1482,
-      aht: "< 820ms",
+      name: "Theresa Webb",
+      role: "Senior Support Agent",
+      ticketsHandled: 142,
+      aht: "3m 48s",
       resolutionRate: 98.4,
       csat: 4.92,
-      status: "Active 24/7",
-      isAi: true,
+      status: "Online • Handling Tickets",
     },
     {
       name: "Priya Sharma",
-      role: "Support Specialist (Agent)",
-      ticketsHandled: 84,
-      aht: "2m 45s",
-      resolutionRate: 94.8,
-      csat: 4.86,
-      status: "Online • Taking Calls",
-      isAi: false,
-    },
-    {
-      name: "Aditi Verma",
-      role: "Operations Supervisor",
-      ticketsHandled: 26,
+      role: "Customer Support Specialist",
+      ticketsHandled: 126,
       aht: "4m 12s",
       resolutionRate: 96.2,
-      csat: 4.90,
-      status: "Online • Supervising",
-      isAi: false,
-    },
-  ].sort((a, b) => {
-    if (agentSortBy === "tickets") return b.ticketsHandled - a.ticketsHandled;
-    if (agentSortBy === "resolution") return b.resolutionRate - a.resolutionRate;
-    if (agentSortBy === "csat") return b.csat - a.csat;
-    return 0;
-  });
-
-  // Live Activity Events
-  const liveEvents = [
-    { id: 1, text: "Customer Aman Gupta verified order #ORD-1001 tracking status via AI", time: "Just now", type: "ai" },
-    { id: 2, text: "Grounded 7-Day Replacement Policy referenced for Studio Wireless Headphones", time: "2m ago", type: "ai" },
-    { id: 3, text: "Delhivery Express webhook updated dispatch transit for ORD-1002", time: "5m ago", type: "order" },
-    { id: 4, text: "Escalated ticket #TKT-1001 assigned to senior support specialist Priya Sharma", time: "8m ago", type: "ticket" },
-    { id: 5, text: "Supervisor Aditi Verma approved bank refund for order #ORD-1003", time: "14m ago", type: "ticket" },
-  ].filter((e) => streamFilter === "all" || e.type === streamFilter);
-
-  // SVG Area / Line Chart Computations
-  const chartHeight = 220;
-  const chartWidth = 720;
-  const paddingX = 40;
-  const paddingY = 30;
-
-  const currentValues = activeTrendPoints.map((p) =>
-    metricView === "volume" ? p.tickets : p.revenue
-  );
-  const maxVal = Math.max(...currentValues, 1);
-  const minVal = Math.min(...currentValues, 0);
-
-  const getX = (index: number) =>
-    paddingX + (index / (activeTrendPoints.length - 1)) * (chartWidth - paddingX * 2);
-
-  const getY = (val: number) =>
-    chartHeight -
-    paddingY -
-    ((val - minVal) / (maxVal - minVal || 1)) * (chartHeight - paddingY * 2);
-
-  const polylinePoints = activeTrendPoints
-    .map((p, idx) => `${getX(idx)},${getY(metricView === "volume" ? p.tickets : p.revenue)}`)
-    .join(" ");
-
-  const areaPoints = `${getX(0)},${chartHeight - paddingY} ${polylinePoints} ${getX(
-    activeTrendPoints.length - 1
-  )},${chartHeight - paddingY}`;
-
-  const kpis = [
-    {
-      title: "Store Catalogue",
-      value: products.length.toString(),
-      subValue: "Active Inventory SKUs",
-      change: "100% In-Stock",
-      icon: Package,
-      color: "text-blue-500",
+      csat: 4.88,
+      status: "Online • Active",
     },
     {
-      title: "Gross Orders & GMV",
-      value: `₹${totalRevenue.toLocaleString("en-IN")}`,
-      subValue: `${orders.length} placed orders`,
-      change: "+24% this week",
-      icon: ShoppingBag,
-      color: "text-emerald-500",
-    },
-    {
-      title: "Unresolved Tickets",
-      value: openTickets.toString(),
-      subValue: `${inProgressTickets} active • ${resolvedTickets} resolved`,
-      change: "91% SLA On-track",
-      icon: AlertTriangle,
-      color: "text-amber-500",
-    },
-    {
-      title: "Autonomous AI Rate",
-      value: "94.2%",
-      subValue: "5.8% agent escalation",
-      change: "Sub-second SLA",
-      icon: Sparkles,
-      color: t.accentText,
+      name: "Rahul Mehta",
+      role: "Logistics & Carrier Lead",
+      ticketsHandled: 98,
+      aht: "4m 35s",
+      resolutionRate: 94.8,
+      csat: 4.82,
+      status: "In Call • Telephony",
     },
   ];
 
+  // SVG Chart Dimensions
+  const chartWidth = 560;
+  const chartHeight = 220;
+  const padX = 40;
+  const padY = 25;
+  const maxVolume = 500;
+
+  const getChartX = (idx: number) => padX + (idx / (volumeData.length - 1)) * (chartWidth - padX * 2);
+  const getChartY = (val: number) => chartHeight - padY - (val / maxVolume) * (chartHeight - padY * 2);
+
+  const incomingPoints = volumeData.map((d, i) => `${getChartX(i)},${getChartY(d.incoming)}`).join(" ");
+  const resolvedPoints = volumeData.map((d, i) => `${getChartX(i)},${getChartY(d.resolved)}`).join(" ");
+
+  const activeDayData = hoveredDay !== null ? volumeData[hoveredDay] : volumeData[3];
+
   return (
-    <div className="p-4 sm:p-6 space-y-6 overflow-y-auto max-w-7xl mx-auto h-full">
-      {/* Header Bar */}
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto max-w-7xl mx-auto h-full animate-view-fade-in pb-28">
+      {/* 1. Header Bar matching Relay Screenshot */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2.5">
-            <span>Executive Operations Command Center</span>
-            <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${t.badgeHighlight}`}>
-              Interactive Analytics
-            </span>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight flex items-center gap-2">
+            <span>Good morning, {user?.name || "Theresa Webb"}</span>
           </h1>
           <p className="text-xs opacity-75 mt-0.5">
-            Real-time e-commerce revenue, autonomous AI grounding telemetry, and support escalation SLAs.
+            {user?.role === "agent"
+              ? "Here's what's happening with your assigned customer queue today."
+              : user?.role === "supervisor"
+              ? "Here's what's happening with your support team and live escalations today."
+              : "Here's what's happening with your enterprise support team today."}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Time Range Selector */}
-          <div className="flex gap-1 border rounded-2xl p-0.5 text-xs font-bold">
-            {(["today", "7d", "30d", "90d"] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setTimeRange(r)}
-                className={`px-3 py-1.5 rounded-xl uppercase text-[10px] transition ${
-                  timeRange === r ? t.primaryButton : "opacity-60 hover:opacity-100"
-                }`}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-xs font-bold opacity-90 hidden sm:inline">Telemetry Active</span>
-          </div>
+        <div className="flex items-center gap-2">
+          <span
+            className={`text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1.5 shadow-xs ${
+              user?.role === "admin"
+                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+                : user?.role === "supervisor"
+                ? "bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30"
+                : "bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30"
+            }`}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
+            <span>{user?.role || "agent"} Workspace</span>
+          </span>
         </div>
       </div>
 
-      {/* KPI Cards Grid */}
+      {/* 2. Four Metric KPI Cards Strip (Relay Dashboard exact layout) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map((kpi, idx) => {
-          const Icon = kpi.icon;
-          return (
-            <div
-              key={idx}
-              className={`p-5 rounded-3xl border transition hover:shadow-xl hover:-translate-y-0.5 ${t.card} ${t.divider}`}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-bold opacity-70 uppercase tracking-wider">
-                  {kpi.title}
-                </span>
-                <div className={`p-2.5 rounded-2xl bg-current/5 ${kpi.color}`}>
-                  <Icon className="w-4 h-4" />
-                </div>
-              </div>
-
-              <div className="text-2xl sm:text-3xl font-black tracking-tight mb-1">{kpi.value}</div>
-
-              <div className="flex items-center justify-between text-xs opacity-75 pt-1 border-t border-current/10">
-                <span>{kpi.subValue}</span>
-                <span className="font-bold text-emerald-500 flex items-center gap-0.5">
-                  <TrendingUp className="w-3.5 h-3.5" />
-                  <span>{kpi.change}</span>
-                </span>
-              </div>
+        {/* KPI 1: Open Conversations */}
+        <div className={`p-5 rounded-3xl border shadow-sm transition hover:shadow-md ${t.card}`}>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold opacity-75">Open conversations</span>
+            <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400">
+              <MessageSquare className="w-4 h-4" />
             </div>
-          );
-        })}
-      </div>
-
-      {/* SLA Speedometer & Radial Gauge Strips */}
-      <div className={`p-5 rounded-3xl border grid grid-cols-2 lg:grid-cols-4 gap-4 shadow-md ${t.cardMuted} ${t.divider}`}>
-        {/* Gauge 1: Median Latency */}
-        <div className="flex items-center gap-3.5">
-          <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
-            <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-              <path
-                className="text-current/10"
-                strokeWidth="3.5"
-                stroke="currentColor"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-              <path
-                className="text-emerald-500"
-                strokeDasharray="98, 100"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                stroke="currentColor"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-            </svg>
-            <Clock className="w-4 h-4 absolute text-emerald-500" />
           </div>
-          <div>
-            <div className="text-[10px] uppercase font-bold opacity-60">Median AI Latency</div>
-            <div className={`text-base sm:text-lg font-black ${t.accentText}`}>&lt; 812ms</div>
-            <div className="text-[10px] text-emerald-500 font-semibold">98.4% Sub-second SLA</div>
+          <div className="text-3xl font-black tracking-tight mb-2">128</div>
+          <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+            <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
+              <TrendingUp className="w-3 h-3" />
+              <span>+12%</span>
+            </span>
+            <span className="opacity-60 text-[10px] font-normal ml-1">vs yesterday</span>
           </div>
         </div>
 
-        {/* Gauge 2: First Contact Resolution */}
-        <div className="flex items-center gap-3.5">
-          <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
-            <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-              <path
-                className="text-current/10"
-                strokeWidth="3.5"
-                stroke="currentColor"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-              <path
-                className="text-emerald-500"
-                strokeDasharray="91, 100"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                stroke="currentColor"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-            </svg>
-            <CheckCircle2 className="w-4 h-4 absolute text-emerald-500" />
+        {/* KPI 2: Waiting for Reply */}
+        <div className={`p-5 rounded-3xl border shadow-sm transition hover:shadow-md ${t.card}`}>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold opacity-75">Waiting for reply</span>
+            <div className="w-8 h-8 rounded-full bg-indigo-500/10 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+              <Clock className="w-4 h-4" />
+            </div>
           </div>
-          <div>
-            <div className="text-[10px] uppercase font-bold opacity-60">First Contact Resolution</div>
-            <div className={`text-base sm:text-lg font-black ${t.accentText}`}>91.8%</div>
-            <div className="text-[10px] text-emerald-500 font-semibold">+6.8% vs Target</div>
+          <div className="text-3xl font-black tracking-tight mb-2">24</div>
+          <div className="flex items-center gap-1 text-[11px] font-bold text-rose-500">
+            <span className="px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-500 flex items-center gap-0.5">
+              <TrendingDown className="w-3 h-3" />
+              <span>-8%</span>
+            </span>
+            <span className="opacity-60 text-[10px] font-normal ml-1">vs yesterday</span>
           </div>
         </div>
 
-        {/* Gauge 3: CSAT */}
-        <div className="flex items-center gap-3.5">
-          <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
-            <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-              <path
-                className="text-current/10"
-                strokeWidth="3.5"
-                stroke="currentColor"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-              <path
-                className="text-amber-500"
-                strokeDasharray="96, 100"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                stroke="currentColor"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-            </svg>
-            <Award className="w-4 h-4 absolute text-amber-500" />
+        {/* KPI 3: Resolved Today */}
+        <div className={`p-5 rounded-3xl border shadow-sm transition hover:shadow-md ${t.card}`}>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold opacity-75">Resolved today</span>
+            <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
           </div>
-          <div>
-            <div className="text-[10px] uppercase font-bold opacity-60">Customer CSAT</div>
-            <div className="text-base sm:text-lg font-black text-amber-500">4.88 / 5.0</div>
-            <div className="text-[10px] opacity-70 font-semibold">1,240+ Verified Reviews</div>
+          <div className="text-3xl font-black tracking-tight mb-2">342</div>
+          <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+            <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
+              <TrendingUp className="w-3 h-3" />
+              <span>+18%</span>
+            </span>
+            <span className="opacity-60 text-[10px] font-normal ml-1">vs yesterday</span>
           </div>
         </div>
 
-        {/* Gauge 4: Telephony Voice AI */}
-        <div className="flex items-center gap-3.5">
-          <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
-            <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-              <path
-                className="text-current/10"
-                strokeWidth="3.5"
-                stroke="currentColor"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-              <path
-                className="text-blue-500"
-                strokeDasharray="99, 100"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                stroke="currentColor"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-            </svg>
-            <Activity className="w-4 h-4 absolute text-blue-500" />
+        {/* KPI 4: Avg. Response Time */}
+        <div className={`p-5 rounded-3xl border shadow-sm transition hover:shadow-md ${t.card}`}>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold opacity-75">Avg. response time</span>
+            <div className="w-8 h-8 rounded-full bg-purple-500/10 flex items-center justify-center text-purple-600 dark:text-purple-400">
+              <Timer className="w-4 h-4" />
+            </div>
           </div>
-          <div>
-            <div className="text-[10px] uppercase font-bold opacity-60">IVR Speech Uptime</div>
-            <div className="text-base sm:text-lg font-black text-blue-500">99.98%</div>
-            <div className="text-[10px] text-emerald-500 font-semibold">Twilio IVR & Webhook</div>
+          <div className="text-3xl font-black tracking-tight mb-2">4m 12s</div>
+          <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+            <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
+              <TrendingDown className="w-3 h-3" />
+              <span>-8%</span>
+            </span>
+            <span className="opacity-60 text-[10px] font-normal ml-1">vs yesterday</span>
           </div>
         </div>
       </div>
 
-      {/* Main Chart Section: Interactive Area & Line Chart */}
-      <div className={`p-5 sm:p-6 rounded-3xl border shadow-md space-y-4 ${t.card}`}>
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-current/10 pb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-black tracking-tight">
-                {metricView === "volume" ? "Support Ticket Inflow & AI Resolution Trend" : "Platform Revenue & GMV Trajectory"}
-              </h2>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${t.badgeHighlight}`}>
-                {timeRange.toUpperCase()}
-              </span>
+      {/* 3. Main Two-Column Layout (Matching Relay Screenshot) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* ============================================================== */}
+        {/* LEFT COLUMN: Conversation Volume Chart + Recent Conversations */}
+        {/* ============================================================== */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Conversation Volume Chart */}
+          <div className={`p-5 sm:p-6 rounded-3xl border shadow-sm space-y-4 ${t.card}`}>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-current/10">
+              <div>
+                <h3 className="font-black text-base">Conversation Volume</h3>
+                <p className="text-xs opacity-70">
+                  Incoming vs resolved conversations over the last 7 days.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTimeRange((prev) => (prev === "7d" ? "today" : "7d"))}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition ${t.secondaryButton}`}
+                  title="Toggle time range"
+                >
+                  <span>{timeRange === "7d" ? "Last 7 days" : "Today"}</span>
+                  <ChevronDown className="w-3 h-3 opacity-60" />
+                </button>
+              </div>
             </div>
-            <p className="text-xs opacity-75 mt-0.5">
-              Hover over data points to inspect live ticket volume, AI resolution rates, and response latency.
-            </p>
-          </div>
 
-          {/* Metric Toggle */}
-          <div className="flex items-center gap-2">
-            <div className="flex gap-1 border rounded-xl p-0.5 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setMetricView("volume")}
-                className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition ${
-                  metricView === "volume" ? t.primaryButton : "opacity-60 hover:opacity-100"
-                }`}
-              >
-                Inflow & Tickets
-              </button>
-              <button
-                type="button"
-                onClick={() => setMetricView("revenue")}
-                className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition ${
-                  metricView === "revenue" ? t.primaryButton : "opacity-60 hover:opacity-100"
-                }`}
-              >
-                Revenue (₹)
-              </button>
-            </div>
-          </div>
-        </div>
+            {/* SVG Chart with Interactive Hover Cursor & Tooltip */}
+            <div className="relative w-full overflow-x-auto">
+              <div className="min-w-[500px] relative">
+                <svg
+                  viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+                  className="w-full h-56 select-none"
+                  onMouseLeave={() => setHoveredDay(3)}
+                >
+                  {/* Grid Lines */}
+                  {[0, 100, 200, 300, 400, 500].map((val) => {
+                    const y = getChartY(val);
+                    return (
+                      <g key={val}>
+                        <line
+                          x1={padX}
+                          y1={y}
+                          x2={chartWidth - padX}
+                          y2={y}
+                          stroke="currentColor"
+                          strokeOpacity="0.08"
+                          strokeDasharray="4 4"
+                        />
+                        <text
+                          x={padX - 8}
+                          y={y + 3}
+                          fontSize="9"
+                          fill="currentColor"
+                          opacity="0.4"
+                          textAnchor="end"
+                          fontFamily="sans-serif"
+                        >
+                          {val}
+                        </text>
+                      </g>
+                    );
+                  })}
 
-        {/* Real Interactive SVG Chart Container */}
-        <div className="relative w-full overflow-x-auto">
-          <div className="min-w-[640px]">
-            <svg
-              viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-              className="w-full h-56 select-none"
-              onMouseLeave={() => setHoveredPointIndex(null)}
-            >
-              <defs>
-                <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop
-                    offset="0%"
-                    stopColor={theme === "dark" ? "#d9a83e" : "#AB644B"}
-                    stopOpacity="0.4"
-                  />
-                  <stop
-                    offset="100%"
-                    stopColor={theme === "dark" ? "#d9a83e" : "#AB644B"}
-                    stopOpacity="0.0"
-                  />
-                </linearGradient>
-              </defs>
-
-              {/* Horizontal Grid Lines */}
-              {[0.25, 0.5, 0.75, 1].map((pct, idx) => {
-                const y = chartHeight - paddingY - pct * (chartHeight - paddingY * 2);
-                return (
-                  <g key={idx}>
+                  {/* Vertical Guide Lines */}
+                  {volumeData.map((_d, i) => (
                     <line
-                      x1={paddingX}
-                      y1={y}
-                      x2={chartWidth - paddingX}
-                      y2={y}
+                      key={i}
+                      x1={getChartX(i)}
+                      y1={padY}
+                      x2={getChartX(i)}
+                      y2={chartHeight - padY}
                       stroke="currentColor"
-                      strokeOpacity="0.08"
-                      strokeDasharray="4 4"
+                      strokeOpacity="0.06"
+                      strokeDasharray="2 2"
                     />
-                  </g>
-                );
-              })}
+                  ))}
 
-              {/* Area Gradient Fill */}
-              <polygon points={areaPoints} fill="url(#chartGradient)" />
-
-              {/* Trend Polyline */}
-              <polyline
-                points={polylinePoints}
-                fill="none"
-                stroke={theme === "dark" ? "#d9a83e" : "#AB644B"}
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-
-              {/* Interactive Scrubbing Cursor Line */}
-              {hoveredPointIndex !== null && (
-                <line
-                  x1={getX(hoveredPointIndex)}
-                  y1={paddingY}
-                  x2={getX(hoveredPointIndex)}
-                  y2={chartHeight - paddingY}
-                  stroke={theme === "dark" ? "#f5e7bf" : "#242e35"}
-                  strokeWidth="1.5"
-                  strokeDasharray="3 3"
-                />
-              )}
-
-              {/* Data Point Dots & Hitboxes */}
-              {activeTrendPoints.map((p, idx) => {
-                const cx = getX(idx);
-                const cy = getY(metricView === "volume" ? p.tickets : p.revenue);
-                const isHovered = hoveredPointIndex === idx;
-
-                return (
-                  <g key={idx}>
-                    {/* Circle Node */}
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={isHovered ? 7 : 4.5}
-                      fill={isHovered ? (theme === "dark" ? "#f5e7bf" : "#ffffff") : (theme === "dark" ? "#d9a83e" : "#AB644B")}
-                      stroke={theme === "dark" ? "#17140d" : "#242e35"}
-                      strokeWidth={isHovered ? 3 : 2}
-                      className="transition-opacity duration-200"
+                  {/* Active Day Vertical Scrub Cursor */}
+                  {hoveredDay !== null && (
+                    <line
+                      x1={getChartX(hoveredDay)}
+                      y1={padY}
+                      x2={getChartX(hoveredDay)}
+                      y2={chartHeight - padY}
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      opacity="0.7"
                     />
+                  )}
 
-                    {/* Invisible Hitbox for Mouse Events */}
-                    <rect
-                      x={cx - 24}
-                      y={0}
-                      width={48}
-                      height={chartHeight}
-                      fill="transparent"
-                      className="cursor-pointer"
-                      onMouseEnter={() => setHoveredPointIndex(idx)}
-                    />
+                  {/* Incoming Polyline (Blue/Indigo) */}
+                  <polyline
+                    points={incomingPoints}
+                    fill="none"
+                    stroke="#4F46E5"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
 
-                    {/* X-Axis Label */}
-                    <text
-                      x={cx}
-                      y={chartHeight - 8}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fill="currentColor"
-                      opacity={isHovered ? 1 : 0.6}
-                      fontWeight={isHovered ? "bold" : "normal"}
-                    >
-                      {p.label}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
+                  {/* Resolved Polyline (Emerald Green) */}
+                  <polyline
+                    points={resolvedPoints}
+                    fill="none"
+                    stroke="#10B981"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
 
-            {/* Floating Interactive Tooltip */}
-            {hoveredPointIndex !== null && (
-              <div
-                className={`absolute z-30 p-3 rounded-2xl border shadow-xl text-xs space-y-1.5 pointer-events-none transition-all duration-150 ${t.card}`}
-                style={{
-                  left: `${Math.min(
-                    chartWidth - 180,
-                    Math.max(20, getX(hoveredPointIndex) - 90)
-                  )}px`,
-                  top: "10px",
-                }}
+                  {/* Data Points */}
+                  {volumeData.map((d, i) => {
+                    const x = getChartX(i);
+                    const yInc = getChartY(d.incoming);
+                    const yRes = getChartY(d.resolved);
+                    const isHovered = hoveredDay === i;
+
+                    return (
+                      <g key={i}>
+                        {/* Invisible hover trigger */}
+                        <rect
+                          x={x - 20}
+                          y={0}
+                          width={40}
+                          height={chartHeight}
+                          fill="transparent"
+                          className="cursor-pointer"
+                          onMouseEnter={() => setHoveredDay(i)}
+                        />
+
+                        {/* Incoming Dot */}
+                        <circle
+                          cx={x}
+                          cy={yInc}
+                          r={isHovered ? 5 : 3.5}
+                          fill="#4F46E5"
+                          stroke="#ffffff"
+                          strokeWidth="2"
+                        />
+
+                        {/* Resolved Dot */}
+                        <circle
+                          cx={x}
+                          cy={yRes}
+                          r={isHovered ? 5 : 3.5}
+                          fill="#10B981"
+                          stroke="#ffffff"
+                          strokeWidth="2"
+                        />
+
+                        {/* X-axis Day Label */}
+                        <text
+                          x={x}
+                          y={chartHeight - 6}
+                          fontSize="10"
+                          fontWeight={isHovered ? "bold" : "normal"}
+                          fill="currentColor"
+                          opacity={isHovered ? 1 : 0.6}
+                          textAnchor="middle"
+                        >
+                          {d.day}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                {/* Floating Interactive Tooltip matching Relay Screenshot */}
+                {hoveredDay !== null && (
+                  <div
+                    className={`absolute p-2.5 rounded-xl border shadow-xl text-xs z-10 transition-all pointer-events-none backdrop-blur-md ${
+                      t.isDark
+                        ? "bg-[#1f1e1a]/95 border-[#3d382b] text-[#f5e7bf]"
+                        : "bg-white/95 border-stone-200 text-stone-900 shadow-stone-900/10"
+                    }`}
+                    style={{
+                      left: `${Math.min(
+                        Math.max(15, (getChartX(hoveredDay) / chartWidth) * 100),
+                        75
+                      )}%`,
+                      top: "20%",
+                    }}
+                  >
+                    <div className="font-extrabold uppercase text-[10px] tracking-wider mb-1 opacity-70">
+                      {hoveredDay === 3 ? "THURSDAY" : volumeData[hoveredDay].day.toUpperCase()}
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-[#4F46E5]" />
+                        <span className="opacity-70">Incoming</span>
+                        <strong className="font-black ml-auto">{activeDayData.incoming}</strong>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-[#10B981]" />
+                        <span className="opacity-70">Resolved</span>
+                        <strong className="font-black ml-auto">{activeDayData.resolved}</strong>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Recent Conversations Table (Omni-channel Support Table) */}
+          <div className={`p-5 sm:p-6 rounded-3xl border shadow-sm space-y-4 ${t.card}`}>
+            <div className="flex items-center justify-between pb-3 border-b border-current/10">
+              <div>
+                <h3 className="font-black text-base">Recent Conversations</h3>
+                <p className="text-xs opacity-70">Latest customer conversations across channels</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onNavigateToTab("inbox")}
+                className={`text-xs font-bold flex items-center gap-1 hover:underline ${t.accentText}`}
               >
-                <div className="font-extrabold flex items-center justify-between border-b pb-1 border-current/10 gap-4">
-                  <span className={t.accentText}>
-                    {activeTrendPoints[hoveredPointIndex].label}
+                <span>View all</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead>
+                  <tr className="border-b border-current/10 opacity-60 font-bold text-[11px]">
+                    <th className="pb-2.5">Customer</th>
+                    <th className="pb-2.5">Subject</th>
+                    <th className="pb-2.5">Channel</th>
+                    <th className="pb-2.5">Status</th>
+                    <th className="pb-2.5">Time</th>
+                    <th className="pb-2.5">ResolveAI Tag</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-current/10">
+                  {recentConversations.map((c) => {
+                    const ChannelIcon = c.channelIcon;
+                    return (
+                      <tr
+                        key={c.id}
+                        onClick={() => onNavigateToTab("inbox")}
+                        className="hover:bg-current/5 transition cursor-pointer"
+                      >
+                        <td className="py-3 font-bold">{c.customer}</td>
+                        <td className="py-3 opacity-80">{c.subject}</td>
+                        <td className="py-3">
+                          <div className="flex items-center gap-1.5">
+                            <ChannelIcon className={`w-3.5 h-3.5 ${c.channelColor}`} />
+                            <span>{c.channel}</span>
+                          </div>
+                        </td>
+                        <td className="py-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${c.statusStyle}`}
+                          >
+                            {c.status}
+                          </span>
+                        </td>
+                        <td className="py-3 opacity-60 font-mono text-[11px]">{c.time}</td>
+                        <td className="py-3">
+                          <span className="text-[10px] px-2 py-0.5 rounded-md font-extrabold uppercase bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                            {c.category}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* ResolveAI Agent Suggested Responses Banner */}
+            {user?.role === "agent" && (
+              <div className={`p-4 rounded-2xl border space-y-2 mt-2 ${t.cardMuted} ${t.divider}`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>ResolveAI Suggested Responses (Grounding Grounded in MongoDB)</span>
                   </span>
-                  <span className="opacity-60 text-[10px]">
-                    SLA: {activeTrendPoints[hoveredPointIndex].latencyMs}ms
-                  </span>
+                  <span className="text-[10px] opacity-60">1-Click Insert</span>
                 </div>
-                <div className="space-y-0.5 text-[11px]">
-                  <div className="flex justify-between gap-3">
-                    <span className="opacity-70">Support Inflow:</span>
-                    <strong className="font-bold">
-                      {activeTrendPoints[hoveredPointIndex].tickets} tickets
-                    </strong>
-                  </div>
-                  <div className="flex justify-between gap-3 text-emerald-500">
-                    <span>AI Autonomous:</span>
-                    <strong className="font-bold">
-                      {activeTrendPoints[hoveredPointIndex].aiResolved} (
-                      {Math.round(
-                        (activeTrendPoints[hoveredPointIndex].aiResolved /
-                          activeTrendPoints[hoveredPointIndex].tickets) *
-                          100
-                      )}
-                      %)
-                    </strong>
-                  </div>
-                  <div className="flex justify-between gap-3 pt-1 border-t border-current/10">
-                    <span className="opacity-70">GMV Revenue:</span>
-                    <strong className={`font-black ${t.accentText}`}>
-                      ₹{activeTrendPoints[hoveredPointIndex].revenue.toLocaleString("en-IN")}
-                    </strong>
-                  </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => onNavigateToTab("inbox")}
+                    className="px-3 py-1.5 rounded-xl border font-semibold bg-current/5 hover:bg-current/10 transition text-left"
+                  >
+                    💬 "Your order ORD-1006 is in transit with Delhivery Express (AWB: DLH776103180)."
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateToTab("inbox")}
+                    className="px-3 py-1.5 rounded-xl border font-semibold bg-current/5 hover:bg-current/10 transition text-left"
+                  >
+                    📦 "Initiated 7-day doorstep replacement with ₹0 pickup fee."
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateToTab("inbox")}
+                    className="px-3 py-1.5 rounded-xl border font-semibold bg-current/5 hover:bg-current/10 transition text-left"
+                  >
+                    📄 "Sent official GST Tax Invoice to customer@shopease.local."
+                  </button>
                 </div>
               </div>
             )}
           </div>
         </div>
-      </div>
 
-      {/* Row 2: Resolution Channel Donut Chart & Category Bar Chart */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Interactive Donut / Ring Chart */}
-        <div className={`p-5 sm:p-6 rounded-3xl border shadow-md flex flex-col justify-between ${t.card}`}>
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <h3 className="font-black text-sm">Resolution Channel Breakdown</h3>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${t.badgeHighlight}`}>
-                1,573 Inquiries
-              </span>
+        {/* ============================================================== */}
+        {/* RIGHT COLUMN: AI Activity + Category Distribution + CSAT Gauge */}
+        {/* ============================================================== */}
+        <div className="space-y-6">
+          {/* AI Activity Card (Gradient Purple Card matching Relay Screenshot) */}
+          <div className="p-6 rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-purple-800 text-white shadow-xl space-y-4 relative overflow-hidden">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-amber-300" />
+                <h3 className="font-bold text-sm tracking-wide">AI Activity</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigateToTab("ai_conversations")}
+                className="text-xs opacity-80 hover:opacity-100 flex items-center gap-0.5 transition"
+              >
+                <span>View all</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
             </div>
-            <p className="text-xs opacity-70 mb-4">
-              Autonomous AI Copilot vs Human escalation
-            </p>
 
-            {/* SVG Donut Ring */}
-            <div className="relative w-44 h-44 mx-auto my-2 flex items-center justify-center">
-              <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                {/* AI Autonomous Slice (94.2%) */}
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="38"
-                  fill="transparent"
-                  stroke={theme === "dark" ? "#d9a83e" : "#AB644B"}
-                  strokeWidth={hoveredSlice === "ai" ? "16" : "13"}
-                  strokeDasharray="225 240"
-                  strokeDashoffset="0"
-                  className="cursor-pointer transition-opacity duration-300"
-                  onMouseEnter={() => setHoveredSlice("ai")}
-                  onMouseLeave={() => setHoveredSlice(null)}
-                />
-                {/* Frontline Agent Slice (4.6%) */}
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="38"
-                  fill="transparent"
-                  stroke="#3b82f6"
-                  strokeWidth={hoveredSlice === "human" ? "16" : "13"}
-                  strokeDasharray="11 240"
-                  strokeDashoffset="-225"
-                  className="cursor-pointer transition-opacity duration-300"
-                  onMouseEnter={() => setHoveredSlice("human")}
-                  onMouseLeave={() => setHoveredSlice(null)}
-                />
-                {/* Supervisor Escalated Slice (1.2%) */}
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="38"
-                  fill="transparent"
-                  stroke="#f59e0b"
-                  strokeWidth={hoveredSlice === "escalated" ? "16" : "13"}
-                  strokeDasharray="4 240"
-                  strokeDashoffset="-236"
-                  className="cursor-pointer transition-opacity duration-300"
-                  onMouseEnter={() => setHoveredSlice("escalated")}
-                  onMouseLeave={() => setHoveredSlice(null)}
-                />
-              </svg>
-
-              {/* Center Donut Text */}
-              <div className="absolute text-center">
-                <div className="text-[10px] font-bold opacity-60 uppercase">
-                  {hoveredSlice ? hoveredSlice.toUpperCase() : "AUTONOMOUS"}
-                </div>
-                <div className={`text-xl font-black ${t.accentText}`}>
-                  {hoveredSlice === "human"
-                    ? "4.6%"
-                    : hoveredSlice === "escalated"
-                    ? "1.2%"
-                    : "94.2%"}
-                </div>
-                <div className="text-[9px] opacity-60 font-semibold">
-                  {hoveredSlice === "human"
-                    ? "72 tickets"
-                    : hoveredSlice === "escalated"
-                    ? "19 tickets"
-                    : "1,482 tickets"}
+            {/* Glowing Activity Capsule */}
+            <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4 text-white" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold leading-relaxed">
+                  {aiActivities[activeAiActivityIndex].title}
+                </p>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-[10px] text-white/70 font-mono">
+                    {aiActivities[activeAiActivityIndex].time}
+                  </span>
+                  <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase bg-white/20 text-white">
+                    {aiActivities[activeAiActivityIndex].badge}
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Interactive Legend Items */}
-            <div className="space-y-2 mt-4 text-xs">
-              {resolutionChannels.map((ch) => (
-                <div
-                  key={ch.id}
-                  onMouseEnter={() => setHoveredSlice(ch.id)}
-                  onMouseLeave={() => setHoveredSlice(null)}
-                  className={`p-2 rounded-xl border flex items-center justify-between cursor-pointer transition ${
-                    hoveredSlice === ch.id ? t.primaryButton : `${t.cardMuted} ${t.divider}`
+            {/* Carousel Navigation Dots */}
+            <div className="flex items-center justify-center gap-1.5 pt-1">
+              {aiActivities.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setActiveAiActivityIndex(i)}
+                  className={`w-2 h-2 rounded-full transition-all ${
+                    activeAiActivityIndex === i ? "bg-white w-4" : "bg-white/40"
                   }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full"
-                      style={{ backgroundColor: ch.color }}
-                    />
-                    <span className="font-semibold text-[11px]">{ch.label}</span>
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Tickets by Category (ResolveAI Semantic Breakdown) */}
+          <div className={`p-5 sm:p-6 rounded-3xl border shadow-sm space-y-4 ${t.card}`}>
+            <div>
+              <h3 className="font-black text-base">Tickets by category</h3>
+              <p className="text-xs opacity-70">Distribution of support tickets</p>
+            </div>
+
+            <div className="space-y-3 pt-1">
+              {categories.map((cat, i) => (
+                <div key={i} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span className="opacity-80">{cat.name}</span>
+                    <span className="font-black">{cat.count}</span>
                   </div>
-                  <span className="font-black text-[11px]">{ch.percentage}%</span>
+                  <div className="w-full h-2 rounded-full bg-current/10 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${cat.color}`}
+                      style={{ width: cat.width }}
+                    />
+                  </div>
                 </div>
               ))}
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigateToTab("tickets")}
-            className={`mt-4 w-full py-2.5 rounded-2xl text-xs font-black border transition active:scale-95 ${t.secondaryButton}`}
-          >
-            Review Queue Backlog &rarr;
-          </button>
-        </div>
-
-        {/* Interactive Ticket Category Distribution Bar Chart */}
-        <div className={`p-5 sm:p-6 rounded-3xl border lg:col-span-2 shadow-md flex flex-col justify-between ${t.card}`}>
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <div>
-                <h3 className="font-black text-sm">Inquiry Category Distribution</h3>
-                <p className="text-xs opacity-70">
-                  Grounded semantic categorizations with median resolution velocity
-                </p>
-              </div>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${t.badgeHighlight}`}>
-                AI Auto-Classified
-              </span>
-            </div>
-
-            <div className="space-y-3.5 mt-4 text-xs">
-              {categoryBreakdown.map((cat, idx) => {
-                const isHovered = hoveredCategory === cat.name;
-                return (
-                  <div
-                    key={idx}
-                    onMouseEnter={() => setHoveredCategory(cat.name)}
-                    onMouseLeave={() => setHoveredCategory(null)}
-                    className={`p-3 rounded-2xl border transition ${
-                      isHovered ? t.card : `${t.cardMuted} ${t.divider}`
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs opacity-50 font-bold">
-                          0{idx + 1}
-                        </span>
-                        <span className="font-bold">{cat.name}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] opacity-60">
-                          Avg: <strong>{cat.avgResolution}</strong>
-                        </span>
-                        <span className={`font-black ${t.accentText}`}>{cat.pct}%</span>
-                      </div>
-                    </div>
-
-                    <div className="w-full h-2 rounded-full bg-current/10 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          theme === "dark" ? "bg-[#d9a83e]" : "bg-[#AB644B]"
-                        }`}
-                        style={{ width: `${cat.pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-current/10 flex items-center justify-between text-xs opacity-75">
-            <span>Grounding Policy Reference: <strong>100% Zero Hallucination</strong></span>
-            <button
-              onClick={() => onNavigateToTab("knowledge")}
-              className={`font-bold hover:underline ${t.accentText}`}
-            >
-              Configure Grounding KB &rarr;
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Row 3: Daily Revenue & Order Volume Bar Chart */}
-      <div className={`p-5 sm:p-6 rounded-3xl border shadow-md space-y-4 ${t.card}`}>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-current/10 pb-3">
-          <div>
-            <h3 className="font-black text-sm">Daily Order Volume & GMV Revenue</h3>
-            <p className="text-xs opacity-70">
-              Correlating customer inquiries with e-commerce conversion velocity
-            </p>
-          </div>
-          <span className="text-xs font-bold opacity-75">
-            Total Revenue: <strong className={t.accentText}>₹{totalRevenue.toLocaleString("en-IN")}</strong>
-          </span>
-        </div>
-
-        {/* Bar Chart Grid */}
-        <div className="grid grid-cols-4 sm:grid-cols-7 gap-3 pt-2">
-          {activeTrendPoints.map((pt, idx) => {
-            const isHovered = hoveredBarIndex === idx;
-            const barHeightPct = Math.round((pt.revenue / (maxVal * 1.2 || 1)) * 100);
-
-            return (
-              <div
-                key={idx}
-                onMouseEnter={() => setHoveredBarIndex(idx)}
-                onMouseLeave={() => setHoveredBarIndex(null)}
-                className={`p-3 rounded-2xl border text-center transition flex flex-col justify-between items-center h-44 cursor-pointer ${
-                  isHovered ? `${t.card} ring-2 ring-[#AB644B] shadow-md` : `${t.cardMuted} ${t.divider}`
-                }`}
-              >
-                <div className="text-[10px] font-bold opacity-70">
-                  ₹{(pt.revenue / 1000).toFixed(0)}k
-                </div>
-
-                <div className="w-8 h-24 bg-current/10 rounded-xl relative flex items-end overflow-hidden">
-                  <div
-                    className={`w-full rounded-xl transition-all duration-300 ${
-                      isHovered
-                        ? "bg-[#AB644B]"
-                        : theme === "dark"
-                        ? "bg-[#d9a83e]"
-                        : "bg-[#AB644B]"
-                    }`}
-                    style={{ height: `${Math.max(15, barHeightPct)}%` }}
-                  />
-                </div>
-
-                <div className="text-[11px] font-bold mt-1">
-                  <div>{pt.label}</div>
-                  <div className="text-[9px] opacity-60">{pt.tickets} tkts</div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Row 4: Agent Productivity Scorecard & Live System Stream */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Agent Productivity Scorecard */}
-        <div className={`p-5 rounded-3xl border lg:col-span-2 shadow-md space-y-4 ${t.card}`}>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-current/10 pb-3">
+          {/* Customer Satisfaction (CSAT Donut 94% matching Relay Screenshot) */}
+          <div className={`p-5 sm:p-6 rounded-3xl border shadow-sm space-y-4 ${t.card}`}>
             <div>
-              <h3 className="font-black text-sm flex items-center gap-2">
+              <h3 className="font-black text-base">Customer Satisfaction</h3>
+              <p className="text-xs opacity-70">How customers rated support this week</p>
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              {/* Circular Gauge: 94% */}
+              <div className="relative w-28 h-28 flex items-center justify-center shrink-0">
+                <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                  <path
+                    className="text-current/10"
+                    strokeWidth="3.5"
+                    stroke="currentColor"
+                    fill="none"
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  />
+                  <path
+                    className="text-emerald-500"
+                    strokeDasharray="94, 100"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    stroke="currentColor"
+                    fill="none"
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  />
+                </svg>
+                <div className="absolute text-center">
+                  <span className="text-2xl font-black">94%</span>
+                </div>
+              </div>
+
+              {/* Sentiment Ratings Breakdown */}
+              <div className="space-y-2 text-xs font-semibold">
+                <div className="flex items-center gap-2">
+                  <span className="text-base">😊</span>
+                  <span className="opacity-70">Happy</span>
+                  <strong className="font-black ml-auto">218</strong>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-base">😐</span>
+                  <span className="opacity-70">Neutral</span>
+                  <strong className="font-black ml-auto">12</strong>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-base">😞</span>
+                  <span className="opacity-70">Unhappy</span>
+                  <strong className="font-black ml-auto">4</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Agent Performance Analytics Table (Visible to Supervisor & Admin) */}
+      {(user?.role === "supervisor" || user?.role === "admin") && (
+        <div className={`p-5 sm:p-6 rounded-3xl border shadow-sm space-y-4 ${t.card}`}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-current/10">
+            <div>
+              <h3 className="font-black text-base flex items-center gap-2">
                 <Users className="w-4 h-4 text-emerald-500" />
-                <span>Support Team Productivity & Velocity Scorecard</span>
+                <span>Support Team Performance & Velocity Scorecard</span>
               </h3>
               <p className="text-xs opacity-70">
                 Frontline staff velocity, resolution rate, and CSAT customer ratings
               </p>
             </div>
 
-            {/* Sort Toggle */}
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="opacity-60 text-[10px] uppercase font-bold">Sort By:</span>
-              {(["tickets", "resolution", "csat"] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setAgentSortBy(s)}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition ${
-                    agentSortBy === s ? t.primaryButton : "opacity-60 hover:opacity-100"
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateToTab("analytics")}
+              className={`text-xs font-bold flex items-center gap-1 hover:underline ${t.accentText}`}
+            >
+              <span>Detailed Analytics & SLA</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
-                <tr className="border-b border-current/10 opacity-60 font-bold">
+                <tr className="border-b border-current/10 opacity-60 font-bold text-[11px]">
                   <th className="pb-2.5">Team Member</th>
+                  <th className="pb-2.5">Role</th>
                   <th className="pb-2.5">Inquiries Handled</th>
                   <th className="pb-2.5">Avg Handle Time</th>
                   <th className="pb-2.5">Resolution %</th>
@@ -944,34 +808,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <tbody className="divide-y divide-current/10">
                 {agentScorecards.map((agent, i) => (
                   <tr key={i} className="hover:bg-current/5 transition">
-                    <td className="py-3.5">
-                      <div className="font-bold flex items-center gap-2">
-                        <span>{agent.name}</span>
-                        {agent.isAi && (
-                          <span className={`text-[9px] px-1.5 py-0.2 rounded font-extrabold ${t.badgeHighlight}`}>
-                            AI COPILOT
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[10px] opacity-60 font-medium">{agent.role}</div>
-                    </td>
-                    <td className="py-3.5 font-bold">
-                      {agent.ticketsHandled.toLocaleString()}
-                    </td>
-                    <td className="py-3.5 opacity-80 font-mono text-[11px]">
-                      {agent.aht}
-                    </td>
-                    <td className="py-3.5">
-                      <span className="font-extrabold text-emerald-500">
+                    <td className="py-3 font-bold">{agent.name}</td>
+                    <td className="py-3 opacity-70">{agent.role}</td>
+                    <td className="py-3 font-mono font-bold">{agent.ticketsHandled}</td>
+                    <td className="py-3 font-mono opacity-80">{agent.aht}</td>
+                    <td className="py-3">
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
                         {agent.resolutionRate}%
                       </span>
                     </td>
-                    <td className="py-3.5 font-black text-amber-500">
-                      ★ {agent.csat.toFixed(2)}
+                    <td className="py-3">
+                      <span className="font-bold text-amber-500 flex items-center gap-1">
+                        <Award className="w-3.5 h-3.5" />
+                        <span>{agent.csat} / 5.0</span>
+                      </span>
                     </td>
-                    <td className="py-3.5">
-                      <span className="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                        ● {agent.status}
+                    <td className="py-3">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        {agent.status}
                       </span>
                     </td>
                   </tr>
@@ -980,69 +834,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </table>
           </div>
         </div>
-
-        {/* Live System Activity Stream */}
-        <div className={`p-5 rounded-3xl border shadow-md space-y-3 flex flex-col justify-between ${t.card}`}>
-          <div>
-            <div className="flex items-center justify-between border-b pb-2.5 border-current/10">
-              <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-emerald-500 animate-pulse" />
-                <h3 className="font-black text-sm">Live System Stream</h3>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setIsStreamLive(!isStreamLive)}
-                  className="p-1 rounded-lg border text-[10px] opacity-80 hover:opacity-100"
-                  title={isStreamLive ? "Pause stream" : "Resume stream"}
-                >
-                  {isStreamLive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3 text-emerald-500" />}
-                </button>
-                <span className="text-[10px] font-bold text-emerald-500 uppercase">
-                  {isStreamLive ? "● LIVE" : "PAUSED"}
-                </span>
-              </div>
-            </div>
-
-            {/* Stream Filter Pills */}
-            <div className="flex gap-1 py-2 overflow-x-auto text-[10px] font-bold">
-              {(["all", "ai", "order", "ticket"] as const).map((flt) => (
-                <button
-                  key={flt}
-                  type="button"
-                  onClick={() => setStreamFilter(flt)}
-                  className={`px-2 py-0.5 rounded uppercase transition ${
-                    streamFilter === flt ? t.primaryButton : "opacity-60 hover:opacity-100"
-                  }`}
-                >
-                  {flt}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-2.5 text-xs">
-              {liveEvents.map((evt) => (
-                <div
-                  key={evt.id}
-                  className={`p-3 rounded-2xl border space-y-1 ${t.cardMuted} ${t.divider}`}
-                >
-                  <div className="flex items-center justify-between text-[10px] opacity-60">
-                    <span className="uppercase font-bold tracking-wider">{evt.type}</span>
-                    <span>{evt.time}</span>
-                  </div>
-                  <p className="font-medium text-[11px] leading-snug">{evt.text}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-current/10 flex items-center justify-between text-[11px] opacity-70">
-            <span>Carrier webhook listening on port 5000</span>
-            <RefreshCw className="w-3.5 h-3.5 animate-spin opacity-50" />
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 };

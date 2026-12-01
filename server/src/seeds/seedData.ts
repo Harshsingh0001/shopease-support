@@ -4,6 +4,7 @@ import User from "../models/User.js";
 import Product from "../models/Product.js";
 import Order from "../models/Order.js";
 import KnowledgeArticle from "../models/KnowledgeArticle.js";
+import { DEMO_PRODUCTS } from "./catalogProducts.js";
 
 export const seedDatabase = async (): Promise<void> => {
   try {
@@ -18,7 +19,7 @@ export const seedDatabase = async (): Promise<void> => {
         "customer@shopease.local",
         "customer2@shopease.local",
       ] } }),
-      Product.deleteMany({ sku: { $in: ["PRD-001", "PRD-002", "PRD-003", "PRD-004", "PRD-005", "PRD-006"] } }),
+      Product.deleteMany({ sku: { $in: DEMO_PRODUCTS.map(({ sku }) => sku) } }),
       Order.deleteMany({ orderNumber: { $in: ["ORD-1001", "ORD-1002", "ORD-1003", "ORD-2001"] } }),
       KnowledgeArticle.deleteMany({}),
     ]);
@@ -56,7 +57,7 @@ export const seedDatabase = async (): Promise<void> => {
         isVerified: true,
       },
       {
-        name: "Aman Gupta",
+        name: "Harsh",
         email: "customer@shopease.local",
         phone: "+919876543210",
         password: hashedPassword,
@@ -78,62 +79,7 @@ export const seedDatabase = async (): Promise<void> => {
     ]);
 
     console.log("📦 Creating demo products...");
-    const products = await Product.create([
-      {
-        sku: "PRD-001",
-        name: "Studio Wireless Headphones",
-        category: "Electronics",
-        price: 2499,
-        stock: 42,
-        rating: 4.8,
-        description: "Over-ear noise-cancelling wireless Bluetooth headphones with 30-hour battery life and fast USB-C charging.",
-      },
-      {
-        sku: "PRD-002",
-        name: "Everyday Smart Watch",
-        category: "Wearables",
-        price: 3999,
-        stock: 28,
-        rating: 4.6,
-        description: "Sleek fitness tracking smartwatch with AMOLED display, heart rate monitor, and 7-day battery life.",
-      },
-      {
-        sku: "PRD-003",
-        name: "Ergonomic Running Shoes",
-        category: "Footwear",
-        price: 2199,
-        stock: 65,
-        rating: 4.7,
-        description: "Lightweight and breathable athletic running shoes with responsive foam cushioning for everyday comfort.",
-      },
-      {
-        sku: "PRD-004",
-        name: "Classic Denim Jacket",
-        category: "Apparel",
-        price: 1899,
-        stock: 19,
-        rating: 4.5,
-        description: "Timeless vintage wash denim jacket made from 100% durable cotton with button closure.",
-      },
-      {
-        sku: "PRD-005",
-        name: "Waterproof Laptop Backpack",
-        category: "Accessories",
-        price: 1499,
-        stock: 54,
-        rating: 4.9,
-        description: "Weather-resistant 25L daily commuter backpack with dedicated padded sleeve for up to 16-inch laptops.",
-      },
-      {
-        sku: "PRD-006",
-        name: "Mechanical Gaming Keyboard",
-        category: "Electronics",
-        price: 4299,
-        stock: 15,
-        rating: 4.8,
-        description: "Tenkeyless mechanical keyboard with customizable RGB backlighting and durable tactile blue switches.",
-      },
-    ]);
+    const products = await Product.create(DEMO_PRODUCTS);
 
     console.log("🛒 Creating demo orders...");
     const now = new Date();
@@ -316,6 +262,32 @@ Return pickup hone aur check hone ke baad refund 3 se 7 business days mein aapke
 Agar order abhi tak dispatch nahi hua hai (status: processing ya pending), toh aap support se bol kar turant cancel kar sakte hain.`,
       },
       {
+        title: "About ShopEase: Corporate Profile, Fulfillment Infrastructure & Brand Story",
+        slug: "about-shopease-corporate-profile-and-fulfillment",
+        category: "general",
+        tags: ["about-us", "corporate", "headquarters", "founders", "fulfillment", "delhivery", "warranty", "shopease-company", "profile"],
+        language: "en",
+        published: true,
+        authorId: admin._id,
+        body: `ShopEase Technologies Pvt. Ltd. is India's premier high-tech direct-to-consumer e-commerce destination, founded in 2021 to redefine online shopping through verified electronics, authentic lifestyle gear, and automated fulfillment.
+1. Executive Leadership & Headquarters:
+   - Headquarters: Level 4, Brigade Tech Gardens, Outer Ring Road / Indiranagar Tech Corridor, Bengaluru, Karnataka - 560038.
+   - Founders: Vikramaditya Malhotra (Founder & CEO) and Dr. Shalini Verma (Co-Founder & CTO).
+   - Scale: Over 5 Million active registered customers across 19,000+ PIN codes in all 28 states and 8 union territories.
+2. Robotic Fulfillment Infrastructure:
+   - 4 Tier-1 Automated Fulfillment Centers: South Hub (Bengaluru Central - 250,000 sq.ft.), West Hub (Bhiwandi Mega Hub Mumbai - 300,000 sq.ft.), North Hub (Manesar Logistics Facility Gurugram - 280,000 sq.ft.), and East Hub (Dankuni Logistics Park Kolkata - 180,000 sq.ft.).
+   - Logistics Partner: Strategic line-haul agreement with Delhivery Express, Blue Dart, and DTDC featuring live GPS courier telemetry, route optimization, and OTP-authenticated handovers.
+3. Consumer Guarantees:
+   - 100% Genuine OEM Sourcing directly from verified manufacturers.
+   - 1-Year Official Brand Warranty across all electronics and hardware.
+   - 7-Day Hassle-Free Doorstep Replacement/Return Guarantee with ₹0 reverse shipping charges.
+   - Rapid Automated Refunds credited back within 3-7 business days to original payment method (UPI, Cards, NetBanking).
+   - Fully GST Compliant: GSTIN 29AABCU9603R1ZM with instant 1-click Tax Invoice downloads.
+4. 24/7 Dual-Tier Customer Support:
+   - First Tier: Biraa, official AI Support Specialist with multilingual spoken voice (🎙️) and multimodal visual damage verification.
+   - Second Tier: Human Escalation Officers Priya Sharma (Lead Support Specialist) and Aditi Verma (Operations Supervisor) with live CRM priority routing.`,
+      },
+      {
         title: "Draft: Internal Staff Refund Exception Rules",
         slug: "draft-internal-staff-refund-exception-rules",
         category: "refunds",
@@ -334,7 +306,7 @@ Agar order abhi tak dispatch nahi hua hai (status: processing ya pending), toh a
     console.log("Agent:    agent@shopease.local");
     console.log("Customer: customer@shopease.local (Orders: ORD-1001, ORD-1002, ORD-1003)");
     console.log("Customer: customer2@shopease.local (Order: ORD-2001)");
-    console.log("Knowledge: 5 Published Articles + 1 Unpublished Draft");
+    console.log("Knowledge: 6 Published Articles + 1 Unpublished Draft");
     console.log("------------------------------------------");
   } catch (error) {
     console.error("❌ Seed failed:", error);

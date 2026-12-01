@@ -8,12 +8,14 @@ export interface AuthRequest extends Request {
   user?: {
     id: string;
     role: UserRole;
+    name?: string;
   };
 }
 
 interface JwtTokenPayload {
   sub: string;
   role: UserRole;
+  name?: string;
   iat?: number;
   exp?: number;
 }
@@ -52,6 +54,7 @@ export const authMiddleware = (
     req.user = {
       id: decoded.sub,
       role: decoded.role,
+      name: decoded.name,
     };
 
     next();
@@ -61,6 +64,45 @@ export const authMiddleware = (
     }
     return next(AppError.unauthorized("Invalid authentication token"));
   }
+};
+
+/**
+ * Optional Authentication Middleware:
+ * If a valid JWT token is provided, attaches req.user.
+ * If unauthenticated or token missing/expired, proceeds safely without error as a guest.
+ */
+export const optionalAuthMiddleware = (
+  req: AuthRequest,
+  _res: Response,
+  next: NextFunction
+): void => {
+  const authorization = req.headers.authorization;
+
+  if (!authorization || !authorization.startsWith("Bearer ")) {
+    return next();
+  }
+
+  const token = authorization.split(" ")[1];
+  if (!token) {
+    return next();
+  }
+
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET) as JwtTokenPayload;
+    if (
+      decoded.sub &&
+      ["customer", "agent", "supervisor", "admin"].includes(decoded.role)
+    ) {
+      req.user = {
+        id: decoded.sub,
+        role: decoded.role,
+        name: decoded.name,
+      };
+    }
+  } catch {
+    // Guest or expired token: proceed without req.user
+  }
+  next();
 };
 
 /**

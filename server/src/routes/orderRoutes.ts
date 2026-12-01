@@ -11,6 +11,7 @@ import { validate } from "../middleware/validate.js";
 import {
   getOrdersQuerySchema,
   orderLookupParamSchema,
+  createOrderSchema,
 } from "../validators/orderValidator.js";
 
 const router = Router();
@@ -18,8 +19,8 @@ const router = Router();
 // Protect all order routes with authentication
 router.use(authMiddleware);
 
-// Customer: create order from cart checkout
-router.post("/", createOrder);
+// Customer: create order from cart checkout (validated schema)
+router.post("/", validate({ body: createOrderSchema }), createOrder);
 
 // Customer: list own orders
 router.get("/me", validate({ query: getOrdersQuerySchema }), getMyOrders);

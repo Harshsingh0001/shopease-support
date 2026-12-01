@@ -14,19 +14,18 @@ import {
   Truck,
   CreditCard,
   ShoppingBag,
-  Mail,
   ShieldCheck,
   MapPin,
   Bell,
   Lock,
-  Copy,
-  Check,
+  ArrowRight,
 } from "lucide-react";
 import type { Order, Ticket, KnowledgeArticle } from "../../types";
 import { api } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { getThemeStyles } from "../../utils/themeStyles";
+import { OrderDetailsView } from "../common/OrderDetailsView";
 
 export type CustomerTabType = "overview" | "orders" | "tickets" | "knowledge" | "profile";
 
@@ -67,18 +66,12 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
   const [selectedKbCat, setSelectedKbCat] = useState("all");
   const [orderFilter, setOrderFilter] = useState("all");
   const [orderSearch, setOrderSearch] = useState("");
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [profileLang, setProfileLang] = useState<string>(user?.preferredLanguage || "en");
   const [profilePhone, setProfilePhone] = useState<string>("+91 98765 43210");
   const [whatsappNotifications, setWhatsappNotifications] = useState<boolean>(true);
   const [emailNotifications, setEmailNotifications] = useState<boolean>(true);
   const [profileSavedMsg, setProfileSavedMsg] = useState<string | null>(null);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
-
-  const copyProfileField = (text: string, fieldName: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedField(fieldName);
-    setTimeout(() => setCopiedField(null), 2000);
-  };
 
   const handleSaveProfilePreferences = (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,13 +90,11 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
       setTickets(ticketsRes.data.tickets);
 
       try {
-        const kbRes = await api.knowledge.adminList();
-        const list = kbRes?.data?.articles || (Array.isArray(kbRes?.data) ? kbRes.data : []);
+        const kbRes = await api.knowledge.list();
+        const list = (kbRes?.data as any)?.articles || (Array.isArray(kbRes?.data) ? kbRes.data : []);
         setArticles(list);
-      } catch {
-        const fallback = await api.knowledge.list();
-        const list = (fallback?.data as any)?.articles || (Array.isArray(fallback?.data) ? fallback.data : []);
-        setArticles(list);
+      } catch (e) {
+        console.error("Failed to load knowledge articles", e);
       }
     } catch (err) {
       console.error("Failed to load customer dashboard data", err);
@@ -162,12 +153,12 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
           <title>Invoice - ${order.orderNumber}</title>
           <style>
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 40px; color: #1f2923; }
-            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #AB644B; padding-bottom: 20px; }
-            .title { font-size: 24px; font-weight: 900; color: #AB644B; }
+            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #F5C542; padding-bottom: 20px; }
+            .title { font-size: 24px; font-weight: 900; color: #18181B; }
             table { width: 100%; border-collapse: collapse; margin-top: 30px; }
             th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e2e8e2; font-size: 13px; }
             th { background: #f7f7f4; font-weight: bold; }
-            .total { text-align: right; margin-top: 20px; font-size: 18px; font-weight: 800; color: #AB644B; }
+            .total { text-align: right; margin-top: 20px; font-size: 18px; font-weight: 800; color: #B45309; }
             .footer { margin-top: 50px; font-size: 11px; opacity: 0.7; text-align: center; }
           </style>
         </head>
@@ -205,14 +196,35 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
     `);
   };
 
+  if (selectedOrder) {
+    return (
+      <div className="w-full max-w-[1600px] mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6 pb-28 sm:pb-32">
+        <OrderDetailsView
+          order={selectedOrder}
+          onBack={() => setSelectedOrder(null)}
+          allOrders={orders}
+          onSelectOrder={setSelectedOrder}
+          isAdmin={false}
+          onAskAi={onOpenAiWithOrder}
+          customerDetails={{
+            name: user?.name || "Harsh",
+            email: user?.email || "customer@shopease.local",
+            phone: profilePhone,
+            orderCount: orders.length,
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="w-full max-w-[1600px] mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6">
+    <div className="w-full max-w-[1600px] mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6 pb-28 sm:pb-32">
       {/* Header Profile Summary */}
       <div className={`p-5 sm:p-7 rounded-3xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 shadow-xl ${t.card}`}>
         <div className="flex items-center gap-4">
           <div
             className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-xl font-black shadow-lg ${
-              t.isDark ? "bg-[#382f1c] text-[#f5e7bf] border border-[#d9a83e]/30" : "bg-[#AB644B] text-white shadow-md shadow-[#AB644B]/20"
+              t.isDark ? "bg-[#382f1c] text-[#f5e7bf] border border-[#d9a83e]/30" : "bg-[#18181B] text-[#F5C542] shadow-md border border-neutral-200"
             }`}
           >
             {user?.name?.slice(0, 2).toUpperCase() || "CU"}
@@ -308,10 +320,10 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
           TAB 0: DEDICATED CUSTOMER DASHBOARD OVERVIEW
           =================================================================== */}
       {activeTab === "overview" && (
-        <div className="space-y-6">
+        <div key="overview" className="space-y-6 animate-view-fade-in">
           {/* Customer Metric KPI Cards Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className={`p-4 rounded-3xl border shadow-sm space-y-1 ${t.card}`}>
+            <div className={`p-4 rounded-3xl border shadow-sm space-y-1 smooth-card-hover animate-card-glide-in stagger-1 ${t.card}`}>
               <div className="flex items-center justify-between text-[11px] font-bold opacity-70 uppercase tracking-wider">
                 <span>Total Spent</span>
                 <CreditCard className="w-3.5 h-3.5 text-emerald-500" />
@@ -322,7 +334,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
               <div className="text-[10px] opacity-70">Across {orders.length} orders</div>
             </div>
 
-            <div className={`p-4 rounded-3xl border shadow-sm space-y-1 ${t.card}`}>
+            <div className={`p-4 rounded-3xl border shadow-sm space-y-1 smooth-card-hover animate-card-glide-in stagger-2 ${t.card}`}>
               <div className="flex items-center justify-between text-[11px] font-bold opacity-70 uppercase tracking-wider">
                 <span>Total Orders</span>
                 <Package className="w-3.5 h-3.5 text-blue-500" />
@@ -333,7 +345,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
               </div>
             </div>
 
-            <div className={`p-4 rounded-3xl border shadow-sm space-y-1 ${t.card}`}>
+            <div className={`p-4 rounded-3xl border shadow-sm space-y-1 smooth-card-hover animate-card-glide-in stagger-3 ${t.card}`}>
               <div className="flex items-center justify-between text-[11px] font-bold opacity-70 uppercase tracking-wider">
                 <span>Active Shipments</span>
                 <Truck className="w-3.5 h-3.5 text-amber-500" />
@@ -344,7 +356,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
               </div>
             </div>
 
-            <div className={`p-4 rounded-3xl border shadow-sm space-y-1 ${t.card}`}>
+            <div className={`p-4 rounded-3xl border shadow-sm space-y-1 smooth-card-hover animate-card-glide-in stagger-4 ${t.card}`}>
               <div className="flex items-center justify-between text-[11px] font-bold opacity-70 uppercase tracking-wider">
                 <span>Support Tickets</span>
                 <MessageCircle className="w-3.5 h-3.5 text-purple-500" />
@@ -358,7 +370,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
 
           {/* Active Live Shipment Tracker Banner */}
           {recentOrder && (
-            <div className={`p-5 sm:p-6 rounded-3xl border shadow-xl space-y-4 ${t.card}`}>
+            <div className={`p-5 sm:p-6 rounded-3xl border shadow-xl space-y-4 smooth-card-hover animate-card-glide-in stagger-5 ${t.card}`}>
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-3 border-b border-current/10 gap-3">
                 <div className="flex items-center gap-3">
                   <div className="p-3 rounded-2xl bg-current/5 text-emerald-500">
@@ -449,7 +461,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => setActiveTab("orders")}
+                    onClick={() => setSelectedOrder(recentOrder)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold hover:underline ${t.accentText}`}
                   >
                     View Order Details &rarr;
@@ -568,7 +580,8 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
               {orders.slice(0, 3).map((ord) => (
                 <div
                   key={ord._id}
-                  className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${t.cardMuted} ${t.divider}`}
+                  onClick={() => setSelectedOrder(ord)}
+                  className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 cursor-pointer transition hover:shadow-md hover:border-amber-400/50 ${t.cardMuted} ${t.divider}`}
                 >
                   <div>
                     <div className="flex items-center gap-2">
@@ -639,10 +652,10 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
         });
 
         return (
-          <div className="space-y-5">
+          <div key="orders" className="space-y-5 animate-view-fade-in">
             {/* KPI Metrics Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className={`p-4 rounded-3xl border shadow-sm space-y-1 ${t.card}`}>
+              <div className={`p-4 rounded-3xl border shadow-sm space-y-1 smooth-card-hover animate-card-glide-in stagger-1 ${t.card}`}>
                 <div className="text-[10px] font-bold uppercase tracking-wider opacity-70">Total Orders</div>
                 <div className="text-xl font-black">{orders.length}</div>
                 <div className="text-[10px] opacity-65">Lifetime purchases logged</div>
@@ -655,7 +668,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
               </div>
 
               <div className={`p-4 rounded-3xl border shadow-sm space-y-1 ${t.card}`}>
-                <div className="text-[10px] font-bold uppercase tracking-wider opacity-70">Delivered Orders</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider opacity-70">Completed Orders</div>
                 <div className="text-xl font-black text-emerald-600 dark:text-emerald-400">{deliveredOrders.length}</div>
                 <div className="text-[10px] opacity-65">Successfully received</div>
               </div>
@@ -669,13 +682,13 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
 
             {/* Filter Tabs & Search Bar */}
             <div className={`p-4 rounded-3xl border shadow-md space-y-3 ${t.card}`}>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1 sm:pb-0">
+              <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1 xl:pb-0 shrink-0">
                   {[
                     { id: "all", label: "All Orders", count: orders.length },
-                    { id: "active", label: "Active", count: activeOrders.length },
+                    { id: "active", label: "Active Orders", count: activeOrders.length },
+                    { id: "delivered", label: "Completed Orders", count: deliveredOrders.length },
                     { id: "shipped", label: "In Transit", count: orders.filter((o) => o.status === "shipped").length },
-                    { id: "delivered", label: "Delivered", count: deliveredOrders.length },
                   ].map((tab) => (
                     <button
                       key={tab.id}
@@ -716,7 +729,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
               </div>
             </div>
 
-            {/* Orders List */}
+            {/* Orders Grid - 2-Column Responsive Card Grid with Green Line Status */}
             {loading ? (
               <div className="p-12 text-center text-xs opacity-60">Loading live orders...</div>
             ) : filteredOrders.length === 0 ? (
@@ -730,128 +743,165 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                 {filteredOrders.map((order) => {
                   const stepLevel = getOrderStatusStep(order.status);
+                  const isDelivered = order.status === "delivered";
+                  const isShipped = order.status === "shipped";
 
                   return (
                     <div
                       key={order._id}
-                      className={`rounded-3xl border transition-all overflow-hidden shadow-lg ${t.card}`}
+                      onClick={() => setSelectedOrder(order)}
+                      className={`p-5 rounded-3xl border shadow-md hover:shadow-xl transition-all duration-200 cursor-pointer space-y-4 hover:border-amber-400/60 ${t.card}`}
                     >
-                      {/* Order Header */}
-                      <div className="p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-current/10">
+                      {/* 1. Header */}
+                      <div className="flex items-start justify-between gap-2 pb-3 border-b border-current/10">
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className={`font-mono font-black text-base ${t.accentText}`}>
+                            <span className={`font-mono font-black text-base whitespace-nowrap shrink-0 ${t.accentText}`}>
                               {order.orderNumber}
                             </span>
                             <span className="text-xs opacity-40">•</span>
-                            <span className="text-xs opacity-75 font-semibold">
-                              Placed {new Date(order.placedAt).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}
+                            <span className="text-xs opacity-75 font-semibold whitespace-nowrap">
+                              {new Date(order.placedAt).toLocaleDateString("en-IN", {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              })}
                             </span>
                           </div>
-                          <div className="text-xs opacity-70 mt-1 flex items-center gap-2">
-                            <span>Carrier: <strong>{order.carrier || "Delhivery Express"}</strong></span>
-                            <span>•</span>
-                            <span>AWB: <strong className="font-mono">{order.trackingNumber || "DL789456123IN"}</strong></span>
+                          <div className="text-[11px] opacity-75 mt-0.5 truncate">
+                            AWB:{" "}
+                            <strong className="font-mono text-emerald-600 dark:text-emerald-400">
+                              {order.trackingNumber || "DL789456123IN"}
+                            </strong>{" "}
+                            <span className="opacity-50">({order.carrier || "Delhivery Express"})</span>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-                          <span
-                            className={`text-[10px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider ${
-                              order.status === "delivered"
-                                ? t.badgeSuccess
-                                : order.status === "shipped"
-                                ? t.badgeInfo
-                                : t.badgeWarning
-                            }`}
-                          >
-                            ● {order.status}
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => onOpenAiWithOrder(order.orderNumber)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 border shadow-sm transition active:scale-95 ${
-                              t.isDark
-                                ? "bg-[#382f1c] hover:bg-[#4a3f25] text-[#f5e7bf] border-[#d9a83e]/50"
-                                : "bg-[#AB644B]/15 hover:bg-[#AB644B]/25 text-[#AB644B] border-[#AB644B]/30"
-                            }`}
-                          >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            <span>Track with AI</span>
-                          </button>
+                        <div className="shrink-0">
+                          {isDelivered ? (
+                            <span className="text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1 shadow-xs whitespace-nowrap">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                              <span>COMPLETED</span>
+                            </span>
+                          ) : isShipped ? (
+                            <span className="text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 flex items-center gap-1 shadow-xs whitespace-nowrap">
+                              <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                              <span>ACTIVE · IN TRANSIT</span>
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1 shadow-xs whitespace-nowrap">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                              <span>ACTIVE · PROCESSING</span>
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      {/* Timeline Progress Bar Stepper */}
-                      <div className={`p-4 border-b ${t.cardMuted} ${t.divider}`}>
-                        <div className="grid grid-cols-4 gap-2 text-center text-[11px] font-bold">
-                          <div className={`space-y-1 ${stepLevel >= 1 ? "opacity-100" : "opacity-35"}`}>
-                            <div className={`h-2 rounded-full ${stepLevel >= 1 ? "bg-emerald-500" : "bg-current/10"}`} />
-                            <div className={stepLevel >= 1 ? "text-emerald-600 dark:text-emerald-400" : ""}>Confirmed</div>
-                          </div>
-                          <div className={`space-y-1 ${stepLevel >= 2 ? "opacity-100" : "opacity-35"}`}>
-                            <div className={`h-2 rounded-full ${stepLevel >= 2 ? "bg-emerald-500" : "bg-current/10"}`} />
-                            <div className={stepLevel >= 2 ? "text-emerald-600 dark:text-emerald-400" : ""}>QC Processing</div>
-                          </div>
-                          <div className={`space-y-1 ${stepLevel >= 3 ? "opacity-100" : "opacity-35"}`}>
-                            <div className={`h-2 rounded-full ${stepLevel >= 3 ? "bg-emerald-500" : "bg-current/10"}`} />
-                            <div className={stepLevel >= 3 ? "text-emerald-600 dark:text-emerald-400" : ""}>In Transit</div>
-                          </div>
-                          <div className={`space-y-1 ${stepLevel >= 4 ? "opacity-100" : "opacity-35"}`}>
-                            <div className={`h-2 rounded-full ${stepLevel >= 4 ? "bg-emerald-500" : "bg-current/10"}`} />
-                            <div className={stepLevel >= 4 ? "text-emerald-600 dark:text-emerald-400" : ""}>Delivered</div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Items List */}
-                      <div className="p-5 divide-y divide-current/10">
-                        {order.items.map((item, idx) => (
-                          <div key={idx} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between text-xs">
-                            <div>
-                              <div className="font-bold text-xs">{item.name}</div>
-                              <div className="opacity-60 text-[11px]">Quantity: {item.quantity} • ₹{item.price.toLocaleString("en-IN")} each</div>
+                      {/* 2. The Green Line Status Progress Stepper */}
+                      <div className={`p-3 rounded-2xl border ${t.cardMuted} ${t.divider}`}>
+                        <div className="grid grid-cols-4 gap-1 text-center text-[9px] sm:text-[10px] font-bold">
+                          <div className="space-y-1">
+                            <div className={`h-1.5 rounded-full ${stepLevel >= 1 ? "bg-emerald-500" : "bg-current/15"}`} />
+                            <div className={stepLevel >= 1 ? "text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-0.5" : "opacity-40"}>
+                              {stepLevel >= 1 && <CheckCircle2 className="w-2.5 h-2.5 shrink-0 text-emerald-500" />}
+                              <span className="whitespace-nowrap">Confirmed</span>
                             </div>
-                            <div className="font-extrabold text-sm">
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className={`h-1.5 rounded-full ${stepLevel >= 2 ? "bg-emerald-500" : "bg-current/15"}`} />
+                            <div className={stepLevel >= 2 ? "text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-0.5" : "opacity-40"}>
+                              {stepLevel >= 2 && <CheckCircle2 className="w-2.5 h-2.5 shrink-0 text-emerald-500" />}
+                              <span className="whitespace-nowrap">Processing</span>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className={`h-1.5 rounded-full ${stepLevel >= 3 ? (isDelivered ? "bg-emerald-500" : "bg-blue-500") : "bg-current/15"}`} />
+                            <div className={stepLevel >= 3 ? (isDelivered ? "text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-0.5" : "text-blue-600 dark:text-blue-400 flex items-center justify-center gap-0.5") : "opacity-40"}>
+                              {stepLevel >= 3 && <CheckCircle2 className="w-2.5 h-2.5 shrink-0 text-emerald-500" />}
+                              <span className="whitespace-nowrap">In Transit</span>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className={`h-1.5 rounded-full ${stepLevel >= 4 ? "bg-emerald-500" : "bg-current/15"}`} />
+                            <div className={stepLevel >= 4 ? "text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center justify-center gap-0.5" : "opacity-40"}>
+                              {stepLevel >= 4 && <CheckCircle2 className="w-2.5 h-2.5 shrink-0 text-emerald-500" />}
+                              <span className="whitespace-nowrap">{isDelivered ? "Completed" : "Delivered"}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 3. Items Summary Preview */}
+                      <div className="space-y-1 text-xs">
+                        {order.items.slice(0, 2).map((item, idx) => (
+                          <div key={idx} className="flex justify-between items-center opacity-85">
+                            <span className="font-semibold line-clamp-1">
+                              {item.name} <span className="opacity-60 text-[11px]">(x{item.quantity})</span>
+                            </span>
+                            <span className="font-bold shrink-0 ml-2">
                               ₹{(item.price * item.quantity).toLocaleString("en-IN")}
-                            </div>
+                            </span>
                           </div>
                         ))}
+                        {order.items.length > 2 && (
+                          <div className="text-[10px] opacity-60">+{order.items.length - 2} more item(s)</div>
+                        )}
                       </div>
 
-                      {/* Order Total & Action Buttons */}
-                      <div className={`p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${t.cardMuted} ${t.divider}`}>
-                        <div className="text-xs">
-                          <span className="opacity-70">Total Order Amount: </span>
-                          <strong className={`text-base font-black ${t.accentText}`}>
-                            ₹{order.totalAmount.toLocaleString("en-IN")}
-                          </strong>
-                          <span className="text-[10px] opacity-60 ml-1.5">(Incl. GST)</span>
+                      {/* 4. Destination & Action Footer */}
+                      <div className="pt-3 border-t border-current/10 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-[11px] opacity-75 flex items-center gap-1 truncate">
+                            <MapPin className="w-3 h-3 text-emerald-500 shrink-0" />
+                            <span className="truncate">
+                              {order.shippingAddress?.city || "Bengaluru"},{" "}
+                              {order.shippingAddress?.state || "Karnataka"}
+                            </span>
+                          </div>
+                          <div className="text-xs font-black mt-0.5">
+                            <span className="opacity-60 text-[10px] font-normal">Total: </span>
+                            <strong className={t.accentText}>₹{order.totalAmount.toLocaleString("en-IN")}</strong>
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                          {onNavigateToView && (
-                            <button
-                              type="button"
-                              onClick={() => onNavigateToView("track")}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition active:scale-95 ${t.secondaryButton}`}
-                            >
-                              <Truck className="w-3.5 h-3.5 text-blue-500" />
-                              <span>Live GPS Tracking</span>
-                            </button>
-                          )}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenAiWithOrder(order.orderNumber);
+                            }}
+                            title="Ask AI about this order"
+                            className={`p-1.5 rounded-lg border transition ${t.secondaryButton}`}
+                          >
+                            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                          </button>
 
                           <button
                             type="button"
-                            onClick={() => handleDownloadInvoice(order)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition active:scale-95 ${t.secondaryButton}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDownloadInvoice(order);
+                            }}
+                            title="Download GST Invoice"
+                            className={`p-1.5 rounded-lg border transition ${t.secondaryButton}`}
                           >
                             <FileText className="w-3.5 h-3.5 text-emerald-500" />
-                            <span>Download GST Invoice</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrder(order)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1 shadow-sm transition active:scale-95 ${t.primaryButton}`}
+                          >
+                            <span>Track Live</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -868,9 +918,9 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
           TAB 2: SUPPORT TICKETS & MESSAGES
           =================================================================== */}
       {activeTab === "tickets" && (
-        <div className="space-y-4">
+        <div key="tickets" className="space-y-4 animate-view-fade-in">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs sm:text-sm font-bold opacity-80 uppercase tracking-wider">
+            <h2 className="text-xs sm:text-sm font-bold opacity-80 uppercase tracking-wider animate-text-reveal">
               My Support Inquiries & Tickets
             </h2>
             <button
@@ -932,9 +982,9 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
           TAB 3: RAG HELP & RETURN POLICIES
           =================================================================== */}
       {activeTab === "knowledge" && (
-        <div className="space-y-4">
+        <div key="knowledge" className="space-y-4 animate-view-fade-in">
           <div>
-            <h2 className="text-xs sm:text-sm font-bold opacity-80 uppercase tracking-wider">
+            <h2 className="text-xs sm:text-sm font-bold opacity-80 uppercase tracking-wider animate-text-reveal">
               Grounded Store Policies & AI Reference Base
             </h2>
             <p className="text-xs opacity-70">
@@ -1011,7 +1061,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
                       className={`w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition ${
                         t.isDark
                           ? "bg-[#23221e] hover:bg-[#2d2b24] text-[#f5e7bf] border-[#d9a83e]/30"
-                          : "bg-[#AB644B]/15 hover:bg-[#AB644B]/25 text-[#AB644B] border-[#AB644B]/30"
+                          : "bg-neutral-100 hover:bg-neutral-200 text-[#18181B] border-neutral-300"
                       }`}
                     >
                       <Sparkles className="w-3.5 h-3.5 shrink-0" />
@@ -1029,7 +1079,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
           TAB 4: DELIVERY ADDRESSES & PROFILE
           =================================================================== */}
       {activeTab === "profile" && (
-        <div className="space-y-6">
+        <div key="profile" className="space-y-6 animate-view-fade-in">
           {/* Toast Notification */}
           {profileSavedMsg && (
             <div className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 font-bold text-xs flex items-center gap-2 shadow-sm animate-fade-in">
@@ -1037,76 +1087,6 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
               <span>{profileSavedMsg}</span>
             </div>
           )}
-
-          {/* 1. Profile Hero Identity Card */}
-          <div className={`p-6 rounded-3xl border shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6 ${t.card}`}>
-            <div className="flex items-center gap-4">
-              <div
-                className={`w-16 h-16 sm:w-20 sm:h-20 rounded-3xl flex items-center justify-center font-black text-xl sm:text-2xl shadow-lg border-2 border-[#AB644B]/30 ${
-                  t.isDark
-                    ? "bg-[#382f1c] text-[#f5e7bf]"
-                    : "bg-[#AB644B] text-white"
-                }`}
-              >
-                {(user?.name || "Customer")
-                  .split(" ")
-                  .map((n) => n[0])
-                  .join("")
-                  .slice(0, 2)
-                  .toUpperCase()}
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl sm:text-2xl font-black tracking-tight">{user?.name || "Aman Gupta"}</h2>
-                  <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3 text-emerald-500" />
-                    <span>Verified Customer</span>
-                  </span>
-                </div>
-
-                <div className="text-xs opacity-75 flex flex-wrap items-center gap-2 sm:gap-4 pt-0.5">
-                  <span className="flex items-center gap-1">
-                    <Mail className="w-3.5 h-3.5 opacity-60" />
-                    <span>{user?.email}</span>
-                  </span>
-                  <span>•</span>
-                  <span className="flex items-center gap-1">
-                    <span className="opacity-60 font-mono">ID:</span>
-                    <strong className="font-mono">SHP-CUST-9021</strong>
-                    <button
-                      type="button"
-                      onClick={() => copyProfileField("SHP-CUST-9021", "id")}
-                      className="p-1 hover:bg-current/10 rounded"
-                      title="Copy Customer ID"
-                    >
-                      {copiedField === "id" ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3 opacity-60" />}
-                    </button>
-                  </span>
-                  <span>•</span>
-                  <span className="opacity-70">Member since Oct 2024</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick KPI stats */}
-            <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end border-t md:border-t-0 pt-4 md:pt-0 border-current/10">
-              <div className="text-center px-3 py-1">
-                <div className="text-xs opacity-60 font-semibold">Orders</div>
-                <div className="text-lg font-black">{orders.length}</div>
-              </div>
-              <div className="h-8 w-px bg-current/15" />
-              <div className="text-center px-3 py-1">
-                <div className="text-xs opacity-60 font-semibold">Total Spent</div>
-                <div className={`text-lg font-black ${t.accentText}`}>₹{totalSpent.toLocaleString("en-IN")}</div>
-              </div>
-              <div className="h-8 w-px bg-current/15" />
-              <div className="text-center px-3 py-1">
-                <div className="text-xs opacity-60 font-semibold">Tickets</div>
-                <div className="text-lg font-black text-blue-500">{tickets.length}</div>
-              </div>
-            </div>
-          </div>
 
           {/* 2-Column Grid: Left: Personal & Settings, Right: Saved Addresses & Security */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -1130,7 +1110,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
                       <label className="block font-bold mb-1 opacity-75">Full Name</label>
                       <input
                         type="text"
-                        defaultValue={user?.name || "Aman Gupta"}
+                        defaultValue={user?.name || "Harsh"}
                         className={`w-full px-3.5 py-2.5 rounded-xl border focus:outline-none font-semibold ${t.input}`}
                       />
                     </div>
@@ -1250,7 +1230,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
                       </span>
                       <ShieldCheck className="w-4 h-4 text-emerald-500" />
                     </div>
-                    <div className="font-mono font-bold text-sm">aman.gupta@okhdfcbank</div>
+                    <div className="font-mono font-bold text-sm">harsh@okhdfcbank</div>
                     <div className="text-[10px] opacity-70">Connected to HDFC Bank (Instant 1-Click Doorstep Refund)</div>
                   </div>
 
@@ -1295,7 +1275,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
                     </span>
                     <span className="text-xs font-bold text-emerald-500">Home</span>
                   </div>
-                  <h4 className="font-bold text-sm">{user?.name || "Aman Gupta"}</h4>
+                  <h4 className="font-bold text-sm">{user?.name || "Harsh"}</h4>
                   <p className="text-xs opacity-75 leading-relaxed">
                     402 Greenfield Residency, 14th Main<br/>
                     Sector 4, HSR Layout<br/>
@@ -1312,7 +1292,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
                     </span>
                     <span className="text-xs font-bold opacity-70">Work / Office</span>
                   </div>
-                  <h4 className="font-bold text-sm">{user?.name || "Aman Gupta"}</h4>
+                  <h4 className="font-bold text-sm">{user?.name || "Harsh"}</h4>
                   <p className="text-xs opacity-75 leading-relaxed">
                     Tower B, 7th Floor, DLF Cyber City<br/>
                     Phase II, Sector 24<br/>

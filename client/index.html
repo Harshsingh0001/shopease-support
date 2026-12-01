@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/logo-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ShopEase — Omnichannel E-Commerce &amp; Grounded AI Customer Support</title>
     <meta
@@ -12,6 +12,13 @@
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#AB644B" />
     <link rel="canonical" href="https://shopease.ai/" />
+
+    <!-- Resource Hints & DNS Prefetch -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
+    <link rel="dns-prefetch" href="https://images.unsplash.com" />
 
     <!-- Open Graph Protocol -->
     <meta property="og:title" content="ShopEase — Omnichannel E-Commerce &amp; Grounded AI Customer Support" />
@@ -40,7 +47,27 @@
     </script>
   </head>
   <body class="bg-[#F2F2EB] text-[#2c353d] antialiased">
-    <div id="root"></div>
+    <div id="root">
+      <div style="min-height: 100vh; background-color: #F2F2EB; color: #141c22; font-family: Inter, system-ui, -apple-system, sans-serif;">
+        <div style="height: 32px; background-color: #9CABB4; border-bottom: 1px solid #8396a1; opacity: 0.85;"></div>
+        <div style="height: 64px; border-bottom: 1px solid rgba(131,150,161,0.3); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; max-width: 1600px; margin: 0 auto;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 36px; height: 36px; border-radius: 12px; background-color: #AB644B;"></div>
+            <span style="font-weight: 900; font-size: 18px; letter-spacing: -0.5px;">ShopEase<span style="color: #AB644B;">.ai</span></span>
+          </div>
+          <div style="height: 38px; width: 320px; border-radius: 12px; background-color: #D2DCE6; opacity: 0.6;"></div>
+          <div style="display: flex; gap: 8px;">
+            <div style="width: 36px; height: 36px; border-radius: 12px; background-color: #D2DCE6;"></div>
+            <div style="width: 36px; height: 36px; border-radius: 12px; background-color: #D2DCE6;"></div>
+          </div>
+        </div>
+        <div style="max-width: 1600px; margin: 24px auto; padding: 0 24px;">
+          <div style="background-color: #9CABB4; border-radius: 24px; padding: 24px; min-height: 280px; box-shadow: 0 4px 16px rgba(36,46,53,0.12);">
+            <div style="font-size: 12px; font-weight: 800; color: #AB644B; text-transform: uppercase;">ShopEase Omnichannel Storefront</div>
+          </div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

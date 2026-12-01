@@ -76,24 +76,40 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
   } = useNotifications();
 
   const [activeTab, setActiveTab] = useState<"all" | "unread" | "orders" | "support">("all");
+  const [isClosing, setIsClosing] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Close on outside click
+  const triggerClose = () => {
+    if (isClosing) return;
+    setIsClosing(true);
+    setTimeout(() => {
+      setIsClosing(false);
+      onClose();
+    }, 280);
+  };
+
+  // Close on outside click with smooth exit
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        onClose();
+      const target = e.target as Node;
+      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
+        // Prevent toggle fight if the click was on the notification bell trigger
+        const isTrigger = (target as Element).closest?.('button[aria-label*="Notification"]');
+        if (!isTrigger) {
+          triggerClose();
+        }
       }
     };
     if (isOpen) {
+      setIsClosing(false);
       document.addEventListener("mousedown", handleClickOutside);
     }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
-  if (!isOpen) return null;
+  if (!isOpen && !isClosing) return null;
 
   const filteredNotifications = notifications.filter((item) => {
     if (activeTab === "unread") return !item.read;
@@ -112,10 +128,14 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
   return (
     <div
       ref={dropdownRef}
-      className={`absolute right-0 top-12 z-50 w-[380px] sm:w-[420px] max-w-[calc(100vw-32px)] rounded-3xl border shadow-2xl overflow-hidden backdrop-blur-2xl transition-all animate-in fade-in zoom-in-95 duration-200 ${
+      onClick={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      className={`!absolute right-0 top-full mt-2.5 z-[80] w-[360px] sm:w-[400px] max-w-[calc(100vw-24px)] rounded-3xl border shadow-2xl overflow-hidden transition-all ${
+        isClosing ? "animate-dropdown-top-out" : "animate-dropdown-top-in"
+      } ${
         t.isDark
-          ? "bg-[#11100c]/98 border-amber-500/30 text-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)]"
-          : `${t.card} ${t.divider}`
+          ? "bg-[#11100c] border-amber-500/30 text-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.9)]"
+          : "bg-white border-[#E5E1D8] text-[#18181B] shadow-[0_20px_50px_rgba(0,0,0,0.15)]"
       }`}
     >
       {/* Header */}
@@ -236,8 +256,10 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
         </button>
       </div>
 
-      {/* Notifications List */}
-      <div className="max-h-[380px] overflow-y-auto divide-y divide-current/10 scrollbar-none">
+      {/* Notifications List with solid high-contrast background */}
+      <div className={`max-h-[380px] overflow-y-auto divide-y divide-current/10 scrollbar-none ${
+        t.isDark ? "bg-[#11100c]" : "bg-white"
+      }`}>
         {filteredNotifications.length === 0 ? (
           <div className="p-8 text-center space-y-2 opacity-60">
             <Bell className="w-8 h-8 mx-auto opacity-30 animate-pulse" />
@@ -268,7 +290,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
               {/* Type Icon Badge */}
               <div
                 className={`p-2.5 rounded-2xl shrink-0 border ${
-                  t.isDark ? "bg-[#181611] border-amber-500/30" : "bg-[#9CABB4] border-[#8396a1]"
+                  t.isDark ? "bg-[#181611] border-amber-500/30" : "bg-white border-[#E4E4E7] shadow-xs"
                 }`}
               >
                 {getNotificationIcon(item.type)}

@@ -4,7 +4,10 @@ export const askSupportSchema = z.object({
   message: z
     .string()
     .trim()
-    .min(1, "Message cannot be empty")
-    .max(2000, "Message cannot exceed 2000 characters"),
+    .max(4000, "Message cannot exceed 4000 characters")
+    .default(""),
   ticketId: z.string().trim().optional(),
+  imageBase64: z.string().optional(),
+  mimeType: z.string().optional(),
+  channel: z.enum(["chat", "voice_call"]).optional().default("chat"),
 });

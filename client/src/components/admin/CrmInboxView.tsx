@@ -9,6 +9,9 @@ import {
   MessageCircle,
   ArrowLeft,
   FileText,
+  Flame,
+  Smile,
+  AlertTriangle,
 } from "lucide-react";
 import type { Ticket, Message, Order } from "../../types";
 import { api } from "../../services/api";
@@ -39,6 +42,7 @@ export const CrmInboxView: React.FC<CrmInboxViewProps> = ({
   const [replyInput, setReplyInput] = useState("");
   const [visibility, setVisibility] = useState<"customer" | "internal_note">("customer");
   const [aiDraftLoading, setAiDraftLoading] = useState(false);
+  const [copilotData, setCopilotData] = useState<any>(null);
   const [search, setSearch] = useState("");
   const [inboxFilter, setInboxFilter] = useState<
     "all" | "unassigned" | "mine" | "escalated" | "closed"
@@ -104,7 +108,8 @@ export const CrmInboxView: React.FC<CrmInboxViewProps> = ({
     if (!selectedTicket) return;
     setAiDraftLoading(true);
     try {
-      const res = await api.ai.generateDraft(selectedTicket._id);
+      const res: any = await api.ai.generateDraft(selectedTicket._id);
+      setCopilotData(res);
       setReplyInput(res.draftReply);
     } catch (err) {
       alert("Failed to generate AI draft reply");
@@ -238,10 +243,10 @@ export const CrmInboxView: React.FC<CrmInboxViewProps> = ({
                     isSelected
                       ? t.isDark
                         ? "bg-[#28251e] border-l-4 border-[#d9a83e] text-[#f5e7bf]"
-                        : "bg-[#D2DCE6]/40 border-l-4 border-[#AB644B] text-[#AB644B]"
+                        : "bg-[#FEF3C7] border-l-4 border-[#F5C542] text-[#18181B] font-bold"
                       : t.isDark
                       ? "hover:bg-[#201f1a]"
-                      : "hover:bg-[#D2DCE6]/20"
+                      : "hover:bg-slate-50"
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -314,10 +319,29 @@ export const CrmInboxView: React.FC<CrmInboxViewProps> = ({
                       {selectedTicket.subject}
                     </h2>
                   </div>
-                  <div className="text-[11px] opacity-70 flex items-center gap-2 mt-0.5">
+                  <div className="text-[11px] opacity-70 flex items-center gap-2 mt-0.5 flex-wrap">
                     <span>Customer: <strong>{selectedTicket.customerId?.name}</strong></span>
                     <span>•</span>
                     <span>Channel: <strong>Web Chat</strong></span>
+                    {typeof selectedTicket.sentimentScore === "number" && (
+                      <>
+                        <span>•</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border flex items-center gap-1 ${
+                          selectedTicket.sentimentScore >= 60
+                            ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                            : selectedTicket.sentimentScore >= 40
+                            ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                            : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                        }`}>
+                          {selectedTicket.sentimentScore >= 60 ? (
+                            <Flame className="w-3 h-3 text-rose-400 animate-pulse" />
+                          ) : (
+                            <Smile className="w-3 h-3 text-emerald-400" />
+                          )}
+                          <span>Frustration: {selectedTicket.sentimentScore}% ({selectedTicket.sentimentLabel || "neutral"})</span>
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -346,6 +370,27 @@ export const CrmInboxView: React.FC<CrmInboxViewProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* AI Auto-Handover Briefing for Staff */}
+            {selectedTicket.handoverBrief && (
+              <div className="mx-4 mt-3 p-3.5 rounded-2xl bg-gradient-to-r from-rose-500/15 via-amber-500/15 to-transparent border border-rose-500/30 text-xs space-y-1.5 shadow-sm">
+                <div className="flex items-center justify-between font-black text-rose-400 text-[11px] uppercase tracking-wider">
+                  <span className="flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
+                    <span>AI Auto-Handover Briefing for Priya Sharma</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[9px] font-bold">
+                    {selectedTicket.handoverBrief.customerMood}
+                  </span>
+                </div>
+                <div className="text-[11px] text-neutral-200">
+                  <strong>Root Frustration:</strong> {selectedTicket.handoverBrief.frustrationReason}
+                </div>
+                <div className="text-[11px] text-amber-300">
+                  <strong>Recommended 1-Turn Action:</strong> {selectedTicket.handoverBrief.suggestedDiffusal}
+                </div>
+              </div>
+            )}
 
             {/* Conversation Messages Timeline */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
@@ -403,6 +448,17 @@ export const CrmInboxView: React.FC<CrmInboxViewProps> = ({
                         </div>
 
                         <div className="whitespace-pre-wrap">{m.body}</div>
+
+                        {m.imageUrl && (
+                          <div className="mt-2.5 rounded-xl overflow-hidden border border-white/10 max-w-xs shadow-md">
+                            <img
+                              src={m.imageUrl}
+                              alt="Customer attachment"
+                              className="w-full h-auto object-cover max-h-56 hover:opacity-90 transition-opacity cursor-pointer"
+                              onClick={() => window.open(m.imageUrl, "_blank")}
+                            />
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -410,24 +466,73 @@ export const CrmInboxView: React.FC<CrmInboxViewProps> = ({
               )}
             </div>
 
-            {/* AI Copilot Suggestion Pill Bar */}
-            <div className={`px-4 py-2 border-t flex items-center justify-between gap-2 shrink-0 ${t.divider} bg-current/5`}>
-              <div className="flex items-center gap-2 text-xs">
-                <Sparkles className={`w-3.5 h-3.5 ${t.accentText}`} />
-                <span className="text-[11px] font-semibold opacity-75">AI Copilot:</span>
+            {/* AI Copilot Suggestion Pill Bar & Smart Replies */}
+            <div className={`px-4 py-2.5 border-t space-y-2 shrink-0 ${t.divider} bg-gradient-to-r from-amber-500/5 via-current/5 to-transparent`}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs">
+                  <Sparkles className={`w-3.5 h-3.5 ${t.accentText}`} />
+                  <span className="text-[11px] font-bold">ShopEase AI Copilot</span>
+                  {copilotData?.sentiment && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full border border-current/20 opacity-80">
+                      Customer Sentiment: <strong>{copilotData.sentiment.label}</strong> ({copilotData.sentiment.score}%)
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleGenerateAiDraft}
+                    disabled={aiDraftLoading}
+                    className={`text-[11px] font-black px-3 py-1 rounded-xl border flex items-center gap-1.5 shadow-xs transition active:scale-95 ${t.secondaryButton}`}
+                  >
+                    <Sparkles className="w-3 h-3 text-emerald-500" />
+                    <span>{aiDraftLoading ? "Analyzing Ticket..." : copilotData ? "Refresh AI Suggestions" : "Generate Copilot Brief & Smart Replies"}</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleGenerateAiDraft}
-                  disabled={aiDraftLoading}
-                  className={`text-[11px] font-black px-3 py-1 rounded-xl border flex items-center gap-1.5 shadow-xs transition active:scale-95 ${t.secondaryButton}`}
-                >
-                  <Sparkles className="w-3 h-3 text-emerald-500" />
-                  <span>{aiDraftLoading ? "Generating AI Draft..." : "Generate AI Reply"}</span>
-                </button>
-              </div>
+              {/* 3-Bullet Executive Summary */}
+              {copilotData?.structuredBrief && (
+                <div className="p-2.5 rounded-xl bg-black/20 border border-white/10 text-[11px] space-y-1">
+                  <div className="font-bold text-amber-300 flex items-center gap-1">
+                    <FileText className="w-3 h-3" />
+                    <span>Auto-Summarized Ticket Brief:</span>
+                  </div>
+                  <div className="text-neutral-300 pl-4 space-y-0.5">
+                    <div>• <strong>Core Issue:</strong> {copilotData.structuredBrief.coreIssue}</div>
+                    <div>• <strong>Order Context:</strong> {copilotData.structuredBrief.orderContext}</div>
+                    <div>• <strong>Recommended Action:</strong> {copilotData.structuredBrief.recommendedAction}</div>
+                  </div>
+                </div>
+              )}
+
+              {/* 3 Smart Reply Chips */}
+              {copilotData?.smartReplies && copilotData.smartReplies.length > 0 && (
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 text-[11px]">
+                  <span className="text-[10px] uppercase font-bold opacity-70 shrink-0">Smart Replies:</span>
+                  {copilotData.smartReplies.map((reply: any, idx: number) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setReplyInput(reply.text)}
+                      className="px-2.5 py-1 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition flex items-center gap-1.5 shrink-0 active:scale-95 text-left"
+                      title="Click to insert into composer"
+                    >
+                      <span className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase ${
+                        reply.badge === "Fast SLA"
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : reply.badge === "Frustration Diffusal"
+                          ? "bg-rose-500/20 text-rose-300"
+                          : "bg-blue-500/20 text-blue-300"
+                      }`}>
+                        {reply.badge}
+                      </span>
+                      <span className="font-medium text-neutral-200">{reply.title}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Dual Visibility Composer */}
@@ -524,7 +629,7 @@ export const CrmInboxView: React.FC<CrmInboxViewProps> = ({
           <div className="flex items-center gap-3">
             <div
               className={`w-11 h-11 rounded-2xl flex items-center justify-center font-black text-sm shadow-sm ${
-                t.isDark ? "bg-[#382f1c] text-[#f5e7bf]" : "bg-[#AB644B] text-white"
+                t.isDark ? "bg-[#382f1c] text-[#f5e7bf]" : "bg-[#18181B] text-[#F5C542]"
               }`}
             >
               {matchedCustomerProfile.name.slice(0, 2).toUpperCase()}

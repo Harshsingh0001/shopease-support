@@ -33,7 +33,7 @@ export const CrmAiConversationsView: React.FC = () => {
           const liveFromDb: AiConversationLog[] = res.data.tickets.map((tkt: any) => ({
             _id: tkt._id,
             conversationId: tkt.ticketNumber,
-            customerName: tkt.customerId?.name || "Aman Gupta",
+            customerName: tkt.customerId?.name || "Harsh",
             customerEmail: tkt.customerId?.email || "customer@shopease.local",
             query: tkt.subject,
             response: tkt.subject?.includes("Agent")

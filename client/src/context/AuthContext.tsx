@@ -6,22 +6,23 @@ import {
   type ReactNode,
 } from "react";
 import { api } from "../services/api";
+import { updateSocketAuth } from "../services/socket";
 import type { User, UserRole, UserLanguage } from "../types";
 
 interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
   register: (
     name: string,
     email: string,
     password: string,
     role?: UserRole,
     preferredLanguage?: UserLanguage
-  ) => Promise<void>;
+  ) => Promise<User>;
   logout: () => void;
-  quickLogin: (role: "customer" | "customer2" | "agent" | "supervisor" | "admin") => Promise<void>;
+  switchRole: (targetRole: UserRole) => Promise<User>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -57,48 +58,74 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   // Validate token and hydrate user on load
   useEffect(() => {
+    let isMounted = true;
+
     const initAuth = async () => {
       const storedToken = localStorage.getItem("shopease_token");
       if (!storedToken || storedToken === "undefined" || storedToken === "null") {
-        localStorage.removeItem("shopease_token");
-        localStorage.removeItem("shopease_user");
-        setToken(null);
-        setUser(null);
-        setIsLoading(false);
+        if (isMounted) {
+          setToken(null);
+          setUser(null);
+          setIsLoading(false);
+        }
         return;
       }
 
       try {
         const response = await api.auth.getMe();
-        if (response?.user) {
+        if (response?.user && isMounted) {
           setUser(response.user);
           localStorage.setItem("shopease_user", JSON.stringify(response.user));
-        } else {
-          throw new Error("Invalid user profile response");
         }
-      } catch {
-        localStorage.removeItem("shopease_token");
-        localStorage.removeItem("shopease_user");
-        setToken(null);
-        setUser(null);
+      } catch (err: unknown) {
+        // Only clear credentials if the server explicitly rejected the token with 401 Unauthorized
+        const isExplicit401 =
+          (err && typeof err === "object" && "statusCode" in err && (err as { statusCode: number }).statusCode === 401) ||
+          (err && typeof err === "object" && "status" in err && (err as { status: number }).status === 401) ||
+          (err instanceof Error && (err.message.includes("401") || err.message.toLowerCase().includes("jwt expired")));
+
+        if (isExplicit401 && isMounted) {
+          console.warn("Session expired on server (401). Clearing credentials.");
+          localStorage.removeItem("shopease_token");
+          localStorage.removeItem("shopease_user");
+          setToken(null);
+          setUser(null);
+        } else {
+          // Network interruption, rapid refresh abort, 503 maintenance, or rate limiter:
+          // Keep the existing user session intact!
+          const cachedUser = localStorage.getItem("shopease_user");
+          if (cachedUser && cachedUser !== "undefined" && cachedUser !== "null" && isMounted) {
+            try {
+              setUser(JSON.parse(cachedUser));
+            } catch {}
+          }
+        }
       } finally {
-        setIsLoading(false);
+        if (isMounted) {
+          setIsLoading(false);
+        }
       }
     };
 
     initAuth();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string): Promise<User> => {
     const res = await api.auth.login({ email, password });
     if (res?.token) {
       localStorage.setItem("shopease_token", res.token);
       setToken(res.token);
+      updateSocketAuth(res.token);
     }
     if (res?.user) {
       localStorage.setItem("shopease_user", JSON.stringify(res.user));
       setUser(res.user);
     }
+    return res.user;
   };
 
   const register = async (
@@ -107,35 +134,57 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     password: string,
     role?: UserRole,
     preferredLanguage?: UserLanguage
-  ) => {
+  ): Promise<User> => {
     await api.auth.register({ name, email, password, role, preferredLanguage });
     // Automatically log in after registration
-    await login(email, password);
+    return await login(email, password);
   };
 
   const logout = () => {
     localStorage.removeItem("shopease_token");
     localStorage.removeItem("shopease_user");
+    localStorage.removeItem("shopease_dev_bypass");
+    // shopease_cart is intentionally preserved across logout so guest items are not wiped out
+    document.cookie = "crm_dev_bypass=; path=/; max-age=0";
+    document.cookie = "shopease_dev_bypass=; path=/; max-age=0";
+    updateSocketAuth(null);
     setToken(null);
     setUser(null);
+    if (typeof window !== "undefined") {
+      const isTest =
+        window.location.pathname.startsWith("/test") ||
+        window.location.pathname.toLowerCase().includes("/test");
+      const target = isTest ? "/ShopEase/test/login" : "/ShopEase/login";
+      window.history.pushState({}, document.title, target);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
   };
 
-  // Quick Demo Login shortcut for testing
-  const quickLogin = async (targetRole: "customer" | "customer2" | "agent" | "supervisor" | "admin") => {
-    const credentials = {
-      customer: { email: "customer@shopease.local", password: "Password123!" },
-      customer2: { email: "customer2@shopease.local", password: "Password123!" },
-      agent: { email: "agent@shopease.local", password: "Password123!" },
-      supervisor: { email: "supervisor@shopease.local", password: "Password123!" },
-      admin: { email: "admin@shopease.local", password: "Password123!" },
+  const switchRole = async (targetRole: UserRole): Promise<User> => {
+    const roleEmails: Record<string, string> = {
+      customer: "customer@shopease.local",
+      agent: "agent@shopease.local",
+      supervisor: "supervisor@shopease.local",
+      admin: "admin@shopease.local",
     };
-    const cred = credentials[targetRole];
-    await login(cred.email, cred.password);
+    const email = roleEmails[targetRole] || "customer@shopease.local";
+    const loggedUser = await login(email, "Password123!");
+    if (typeof window !== "undefined") {
+      const isTest =
+        window.location.pathname.startsWith("/test") ||
+        window.location.pathname.toLowerCase().includes("/test");
+      const target = targetRole === "customer"
+        ? (isTest ? "/ShopEase/test/customer" : "/ShopEase/customer")
+        : (isTest ? "/ShopEase/test/admin" : "/ShopEase/admin");
+      window.history.pushState({}, document.title, target);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
+    return loggedUser;
   };
 
   return (
     <AuthContext.Provider
-      value={{ user, token, isLoading, login, register, logout, quickLogin }}
+      value={{ user, token, isLoading, login, register, logout, switchRole }}
     >
       {children}
     </AuthContext.Provider>

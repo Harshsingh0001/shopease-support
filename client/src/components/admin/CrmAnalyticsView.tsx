@@ -281,7 +281,7 @@ export const CrmAnalyticsView: React.FC<CrmAnalyticsViewProps> = ({
               <p className="font-medium italic leading-relaxed">
                 "Instant tracking for Delhivery order ORD-1001 without waiting in any phone queue. Super clean!"
               </p>
-              <div className="text-[10px] opacity-60 font-bold">— Aman Gupta (Verified Customer)</div>
+              <div className="text-[10px] opacity-60 font-bold">— Harsh (Verified Customer)</div>
             </div>
 
             <div className={`p-4 rounded-2xl border space-y-1.5 ${t.cardMuted} ${t.divider}`}>

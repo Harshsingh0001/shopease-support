@@ -2,8 +2,14 @@ import { Server as HttpServer } from "http";
 import { Server as SocketIOServer, Socket } from "socket.io";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
+import { isAllowedOrigin } from "../utils/corsHelper.js";
 import User, { type UserRole } from "../models/User.js";
 import Ticket from "../models/Ticket.js";
+import {
+  isMaintenanceModeActive,
+  getCurrentServerTier,
+  isAnyServerDown,
+} from "../middleware/maintenanceGuard.js";
 
 export interface SocketUser {
   id: string;
@@ -13,7 +19,7 @@ export interface SocketUser {
 
 export interface AuthenticatedSocket extends Socket {
   data: {
-    user: SocketUser;
+    user?: SocketUser | null;
   };
 }
 
@@ -23,15 +29,10 @@ export const initSocketServer = (httpServer: HttpServer): SocketIOServer => {
   io = new SocketIOServer(httpServer, {
     cors: {
       origin: (origin, callback) => {
-        if (
-          !origin ||
-          /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
-          origin === env.CLIENT_URL ||
-          env.NODE_ENV !== "production"
-        ) {
+        if (isAllowedOrigin(origin)) {
           callback(null, true);
         } else {
-          callback(new Error("Not allowed by CORS"), false);
+          callback(new Error(`Origin ${origin} not allowed by CORS`), false);
         }
       },
       credentials: true,
@@ -40,7 +41,7 @@ export const initSocketServer = (httpServer: HttpServer): SocketIOServer => {
     pingInterval: 10000,
   });
 
-  // 1. Authentication Middleware for WebSockets
+  // 1. Authentication Middleware for WebSockets (Supports Authenticated & Guest connections)
   io.use(async (socket, next) => {
     const token =
       socket.handshake.auth?.token ||
@@ -48,20 +49,23 @@ export const initSocketServer = (httpServer: HttpServer): SocketIOServer => {
         ? socket.handshake.headers.authorization.replace("Bearer ", "")
         : null);
 
+    const isGuest = Boolean(socket.handshake.auth?.guest) || Boolean(socket.handshake.query?.guest);
+
     if (!token) {
-      return next(new Error("Authentication token required for WebSocket connection"));
+      if (isGuest) {
+        // Allow unauthenticated guest connections for public system broadcasts (e.g. maintenance state)
+        (socket as AuthenticatedSocket).data.user = null;
+        return next();
+      }
+      return next(new Error("Authentication token required"));
     }
 
     try {
       const decoded = jwt.verify(token, env.JWT_SECRET) as { sub: string; role: UserRole };
       const user = await User.findById(decoded.sub).select("name role status").lean();
 
-      if (!user) {
-        return next(new Error("User not found"));
-      }
-
-      if (user.status === "suspended") {
-        return next(new Error("Account is suspended"));
+      if (!user || user.status === "suspended") {
+        return next(new Error("Account suspended or not found"));
       }
 
       (socket as AuthenticatedSocket).data.user = {
@@ -72,26 +76,48 @@ export const initSocketServer = (httpServer: HttpServer): SocketIOServer => {
 
       next();
     } catch {
-      return next(new Error("Invalid authentication token"));
+      return next(new Error("Invalid or expired authentication token"));
     }
   });
 
   // 2. Connection and Room Management
   io.on("connection", (socketRaw) => {
     const socket = socketRaw as AuthenticatedSocket;
-    const { id, name, role } = socket.data.user;
+    const user = socket.data?.user;
 
-    // Direct personal channel for notifications
-    socket.join(`user:${id}`);
+    // Immediately notify the newly connected client of current real-time maintenance status
+    try {
+      const tier = getCurrentServerTier();
+      socket.emit("system:maintenance", {
+        maintenance: isMaintenanceModeActive(tier),
+        targetEnv: tier,
+        isLocalDown: isMaintenanceModeActive("local"),
+        isLiveDown: isMaintenanceModeActive("live"),
+        isAnyServerDown: isAnyServerDown(),
+        timestamp: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.warn("⚠️ [Socket] Error sending initial maintenance status:", e);
+    }
 
-    // Staff channel for operational announcements & tickets
-    if (role === "agent" || role === "supervisor" || role === "admin") {
-      socket.join("channel:staff");
-      socket.join(`role:${role}`);
+    if (user) {
+      const { id, role } = user;
+      // Direct personal channel for notifications
+      socket.join(`user:${id}`);
+
+      // Staff channel for operational announcements & tickets
+      if (role === "agent" || role === "supervisor" || role === "admin") {
+        socket.join("channel:staff");
+        socket.join(`role:${role}`);
+      }
     }
 
     // Join isolated ticket room
     socket.on("ticket:join", async ({ ticketId }: { ticketId: string }) => {
+      if (!user) {
+        return socket.emit("error", { message: "Authentication required to join ticket chat" });
+      }
+      const { id, role } = user;
       try {
         const ticket = await Ticket.findById(ticketId).lean();
         if (!ticket) {
@@ -126,19 +152,21 @@ export const initSocketServer = (httpServer: HttpServer): SocketIOServer => {
 
     // Typing Indicators
     socket.on("typing:start", ({ ticketId }: { ticketId: string }) => {
+      if (!user) return;
       socket.to(`ticket:${ticketId}`).emit("typing:update", {
         ticketId,
-        userName: name,
-        userRole: role,
+        userName: user.name,
+        userRole: user.role,
         isTyping: true,
       });
     });
 
     socket.on("typing:stop", ({ ticketId }: { ticketId: string }) => {
+      if (!user) return;
       socket.to(`ticket:${ticketId}`).emit("typing:update", {
         ticketId,
-        userName: name,
-        userRole: role,
+        userName: user.name,
+        userRole: user.role,
         isTyping: false,
       });
     });
@@ -152,6 +180,34 @@ export const getIO = (): SocketIOServer => {
     throw new Error("Socket.io has not been initialized yet!");
   }
   return io;
+};
+
+export interface MaintenanceBroadcastPayload {
+  maintenance: boolean;
+  targetEnv: string;
+  isMaintenanceActive?: boolean;
+  isLocalDown?: boolean;
+  isLiveDown?: boolean;
+  isAnyServerDown?: boolean;
+  announcementMessage?: string;
+  estimatedDowntime?: string;
+  timestamp?: string;
+}
+
+/**
+ * Broadcast real-time system maintenance changes to all connected clients
+ * Allows immediate transition into/out of maintenance screen without page refresh
+ */
+export const emitMaintenanceState = (payload: MaintenanceBroadcastPayload): void => {
+  if (!io) return;
+  console.log(
+    `⚡ [WebSocket Broadcast] system:maintenance -> maintenance=${payload.maintenance} env=${payload.targetEnv}`
+  );
+  io.emit("system:maintenance", {
+    ...payload,
+    isMaintenanceActive: payload.maintenance,
+    timestamp: payload.timestamp || new Date().toISOString(),
+  });
 };
 
 /**

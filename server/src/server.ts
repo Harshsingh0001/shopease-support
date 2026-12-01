@@ -8,6 +8,26 @@ const startServer = async (): Promise<void> => {
   try {
     await connectDB();
 
+    // Sync persistent maintenance state from MongoDB for reliable cloud and local deployment
+    try {
+      const SystemConfig = (await import("./models/SystemConfig.js")).default;
+      const { setMaintenanceMode, getCurrentServerTier } = await import("./middleware/maintenanceGuard.js");
+      const tier = getCurrentServerTier();
+      const localCfg = await SystemConfig.findOne({ key: "maintenance_local" }) || await SystemConfig.findOne({ key: "maintenance_mode" });
+      if (localCfg && localCfg.maintenanceActive !== undefined) {
+        setMaintenanceMode(localCfg.maintenanceActive, "local");
+      }
+      const liveCfg = await SystemConfig.findOne({ key: "maintenance_live" });
+      if (liveCfg && liveCfg.maintenanceActive !== undefined) {
+        setMaintenanceMode(liveCfg.maintenanceActive, "live");
+      }
+      console.log(
+        `🛡️ [SystemConfig] Loaded persistent maintenance: Local=${localCfg?.maintenanceActive ? "DOWN" : "UP"}, Live=${liveCfg?.maintenanceActive ? "DOWN" : "UP"} (Current Host Tier: ${tier.toUpperCase()})`
+      );
+    } catch (err) {
+      console.warn("Could not load initial maintenance state from MongoDB:", err);
+    }
+
     const httpServer = http.createServer(app);
     initSocketServer(httpServer);
 

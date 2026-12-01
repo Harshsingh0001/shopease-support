@@ -122,6 +122,75 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     }
   });
 
+  // Re-synchronize notifications when logged-in user changes
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setNotifications(parsed);
+          return;
+        }
+      }
+    } catch {}
+
+    const isStaff = user?.role === "agent" || user?.role === "supervisor" || user?.role === "admin";
+    if (isStaff) {
+      setNotifications([
+        {
+          id: `staff-notif-1-${Date.now()}`,
+          type: "ticket_created",
+          title: "New Assigned Ticket: #TICK-1002",
+          message: "Harsh reported Headphones transit tracking — carrier Delhivery Express in transit.",
+          timestamp: new Date().toISOString(),
+          read: false,
+          linkAction: { panel: "admin", adminTab: "inbox" },
+        },
+        {
+          id: `staff-notif-2-${Date.now()}`,
+          type: "escalation",
+          title: "AI Queue Dispatch Alert",
+          message: "ResolveAI routed priority customer query to Order Delivery & Returns Desk.",
+          timestamp: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
+          read: false,
+          linkAction: { panel: "admin", adminTab: "tickets" },
+        },
+        {
+          id: `staff-notif-3-${Date.now()}`,
+          type: "order_status",
+          title: "Order Dispatch Verified",
+          message: "Order ORD-1006 packed and handed to carrier with active GPS tracking.",
+          timestamp: new Date(Date.now() - 1000 * 60 * 20).toISOString(),
+          read: true,
+          linkAction: { panel: "admin", adminTab: "orders" },
+        },
+      ]);
+    } else {
+      setNotifications([
+        {
+          id: `cust-notif-1-${Date.now()}`,
+          type: "order_status",
+          title: "Shipment Dispatched: ORD-1006",
+          message: "Your Ergonomic Running Shoes are on the way via Delhivery Express.",
+          timestamp: new Date().toISOString(),
+          read: false,
+          linkAction: { panel: "customer", view: "orders" },
+        },
+        {
+          id: `cust-notif-2-${Date.now()}`,
+          type: "ticket_status",
+          title: "Support Ticket Update",
+          message: "Agent Priya Sharma is assigned to your inquiry.",
+          timestamp: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+          read: true,
+          linkAction: { panel: "customer", view: "support" },
+        },
+      ]);
+    }
+  }, [userId, storageKey, user?.role]);
+
   // Save to localStorage whenever notifications change
   useEffect(() => {
     if (userId) {

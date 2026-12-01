@@ -1,3 +1,5 @@
+import type { SentimentResult } from "./sentimentAnalyzer.js";
+
 export type CustomerIntent =
   | "order_tracking"
   | "return_request"
@@ -7,7 +9,13 @@ export type CustomerIntent =
   | "human_escalation"
   | "unsupported_query"
   | "prompt_injection"
+  | "data_privacy_violation"
+  | "website_guide"
   | "general_faq"
+  | "casual_chitchat"
+  | "joke_request"
+  | "talk_request"
+  | "how_to_connect_agent"
   | "cancel_order"
   | "change_address"
   | "discount_compensation"
@@ -16,7 +24,11 @@ export type CustomerIntent =
   | "hardware_diagnostic"
   | "order_payment_restriction"
   | "issue_resolved"
-  | "need_more_help";
+  | "need_more_help"
+  | "visual_damage_claim"
+  | "visual_product_search"
+  | "visual_screenshot_inquiry"
+  | "visual_clarification";
 
 export type DetectedLanguage = "en" | "hi" | "hinglish";
 
@@ -28,11 +40,14 @@ export interface IntentAnalysis {
   extractedAddress?: string;
   needsHumanEscalation: boolean;
   escalationReason?: string;
+  sentiment?: SentimentResult;
 }
 
 export interface GroundingContext {
   customerName: string;
   preferredLanguage: string;
+  imageBase64?: string;
+  mimeType?: string;
   orderData?: {
     orderNumber: string;
     status: string;
@@ -64,7 +79,10 @@ export interface ActionPayload {
     | "agent_transfer"
     | "tax_invoice"
     | "device_troubleshooter"
-    | "related_options";
+    | "related_options"
+    | "visual_damage_inspection"
+    | "visual_screenshot_action"
+    | "visual_clarification_options";
   data: Record<string, any>;
 }
 
@@ -83,7 +101,9 @@ export interface AiResponseOutput {
     | "none"
     | "view_products"
     | "apply_coupon"
-    | "print_invoice";
+    | "print_invoice"
+    | "clarify_query"
+    | "choose_visual_action";
   agentThoughtProcess?: string[];
   actionPayload?: ActionPayload;
 }

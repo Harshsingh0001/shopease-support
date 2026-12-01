@@ -1,25 +1,26 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   Home,
   Package,
   ShoppingBag,
-  Truck,
   RotateCcw,
   LayoutDashboard,
   Sparkles,
   MessageCircle,
   BookOpen,
   User,
-  LogOut,
   Sun,
   Moon,
   Pin,
   X,
-  Shield,
+  ChevronRight,
+  LogIn,
+  LogOut,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
-import { getThemeStyles } from "../../utils/themeStyles";
+import { ShopEaseLogo } from "../common/ShopEaseLogo";
+import { getThemeStyles, getInitials } from "../../utils/themeStyles";
 import type { CustomerViewType } from "./CustomerNavbar";
 
 interface CustomerSidebarProps {
@@ -28,7 +29,6 @@ interface CustomerSidebarProps {
   cartCount: number;
   orderCount: number;
   onOpenAiChat: () => void;
-  onSwitchToStaffPanel?: () => void;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
 }
@@ -39,13 +39,32 @@ export const CustomerSidebar: React.FC<CustomerSidebarProps> = ({
   cartCount: _cartCount,
   orderCount,
   onOpenAiChat: _onOpenAiChat,
-  onSwitchToStaffPanel,
   isOpenMobile = false,
   onCloseMobile,
 }) => {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const t = getThemeStyles(theme);
+
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    if (isProfileMenuOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isProfileMenuOpen]);
 
   // Pin State (persisted in localStorage, default: true)
   const [isPinned, setIsPinned] = useState<boolean>(() => {
@@ -72,7 +91,7 @@ export const CustomerSidebar: React.FC<CustomerSidebarProps> = ({
     });
   };
 
-  const isExpanded = isPinned || isHovered;
+  const isExpanded = isPinned || isHovered || isProfileMenuOpen;
 
   // Merged Clean Navigation Structure
   const navSections = [
@@ -92,7 +111,6 @@ export const CustomerSidebar: React.FC<CustomerSidebarProps> = ({
           icon: ShoppingBag,
           badge: orderCount > 0 ? String(orderCount) : null,
         },
-        { id: "track" as CustomerViewType, label: "Track Order", icon: Truck, badge: null },
         { id: "returns" as CustomerViewType, label: "Returns & Refunds", icon: RotateCcw, badge: null },
       ],
     },
@@ -113,8 +131,6 @@ export const CustomerSidebar: React.FC<CustomerSidebarProps> = ({
     },
   ];
 
-  const isStaff = user?.role === "agent" || user?.role === "supervisor" || user?.role === "admin";
-
   const renderSidebarContent = (isMobile = false) => {
     const showFull = isMobile || isExpanded;
 
@@ -124,7 +140,7 @@ export const CustomerSidebar: React.FC<CustomerSidebarProps> = ({
           t.sidebar
         } ${showFull ? "w-64" : "w-20 items-center"}`}
       >
-        <div className="overflow-y-auto overflow-x-hidden w-full scrollbar-none">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full scrollbar-none">
           {/* Brand Header */}
           <div
             className={`p-3.5 border-b flex items-center justify-between transition-all ${
@@ -136,23 +152,21 @@ export const CustomerSidebar: React.FC<CustomerSidebarProps> = ({
                 <div
                   onClick={() => {
                     setActiveView("home");
+                    const isTest =
+                      window.location.pathname.startsWith("/test") ||
+                      window.location.pathname.toLowerCase().includes("/test");
+                    const target = !user
+                      ? (isTest ? "/ShopEase/test" : "/ShopEase")
+                      : (isTest ? "/ShopEase/test/customer" : "/ShopEase/customer");
+                    if (window.location.pathname !== target) {
+                      window.history.pushState({}, document.title, target);
+                      window.dispatchEvent(new PopStateEvent("popstate"));
+                    }
                     if (onCloseMobile) onCloseMobile();
                   }}
                   className="flex items-center gap-3 cursor-pointer"
                 >
-                  <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold shrink-0 ${t.sidebarBrand}`}
-                  >
-                    <ShoppingBag className="w-5 h-5" />
-                  </div>
-                  <div className="overflow-hidden">
-                    <div className="font-extrabold text-sm tracking-tight truncate">
-                      ShopEase<span className={t.accentText}>.ai</span>
-                    </div>
-                    <div className="text-[10px] opacity-75 truncate">
-                      Customer Portal
-                    </div>
-                  </div>
+                  <ShopEaseLogo size="md" subtitle="Customer Portal" />
                 </div>
 
                 <div className="flex items-center gap-1">
@@ -174,7 +188,9 @@ export const CustomerSidebar: React.FC<CustomerSidebarProps> = ({
                       className={`p-1.5 rounded-lg border transition ${
                         isPinned
                           ? `${t.primaryButton} shadow-sm`
-                          : "opacity-60 hover:opacity-100 hover:bg-current/10"
+                          : t.isDark
+                          ? "opacity-60 hover:opacity-100 hover:bg-current/10 border-white/10"
+                          : "bg-white/80 hover:bg-white text-[#18181B] border-[#EADFC7] shadow-xs"
                       }`}
                     >
                       <Pin className={`w-3.5 h-3.5 ${isPinned ? "rotate-45" : ""}`} />
@@ -198,12 +214,24 @@ export const CustomerSidebar: React.FC<CustomerSidebarProps> = ({
               <div className="flex flex-col items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setActiveView("home")}
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold shrink-0 cursor-pointer ${t.sidebarBrand}`}
-                  aria-label="ShopEase.ai Customer Portal Home"
-                  title="ShopEase.ai Customer Portal"
+                  onClick={() => {
+                    setActiveView("home");
+                    const isTest =
+                      window.location.pathname.startsWith("/test") ||
+                      window.location.pathname.toLowerCase().includes("/test");
+                    const target = !user
+                      ? (isTest ? "/ShopEase/test" : "/ShopEase")
+                      : (isTest ? "/ShopEase/test/customer" : "/ShopEase/customer");
+                    if (window.location.pathname !== target) {
+                      window.history.pushState({}, document.title, target);
+                      window.dispatchEvent(new PopStateEvent("popstate"));
+                    }
+                  }}
+                  className="p-1 rounded-xl cursor-pointer hover:opacity-90 transition active:scale-95"
+                  aria-label="ShopEase Customer Portal Home"
+                  title="ShopEase Customer Portal"
                 >
-                  <ShoppingBag className="w-5 h-5" />
+                  <ShopEaseLogo size="sm" iconOnly={true} />
                 </button>
                 <button
                   type="button"
@@ -218,55 +246,12 @@ export const CustomerSidebar: React.FC<CustomerSidebarProps> = ({
             )}
           </div>
 
-          {/* Switch to Admin Hub (If Staff) */}
-          {isStaff && onSwitchToStaffPanel && (
-            <div className={`p-2.5 ${showFull ? "px-3" : "px-2"}`}>
-              {showFull ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (onCloseMobile) onCloseMobile();
-                    onSwitchToStaffPanel();
-                  }}
-                  className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition border ${
-                    t.isDark
-                      ? "bg-[#382f1c] hover:bg-[#4a3f25] text-[#f5e7bf] border-[#d9a83e]/50"
-                      : "bg-[#2f3b44] hover:bg-[#384652] text-[#F2F2EB] border-[#3f4f5c]"
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <Shield className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Admin Operations CRM</span>
-                  </div>
-                  <span>&rarr;</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (onCloseMobile) onCloseMobile();
-                    onSwitchToStaffPanel();
-                  }}
-                  title="Switch to Admin Operations CRM"
-                  aria-label="Switch to Admin Operations CRM"
-                  className={`w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition border ${
-                    t.isDark
-                      ? "bg-[#382f1c] hover:bg-[#4a3f25] text-[#f5e7bf] border-[#d9a83e]/50"
-                      : "bg-[#2f3b44] hover:bg-[#384652] text-[#F2F2EB] border-[#3f4f5c]"
-                  }`}
-                >
-                  <Shield className="w-4 h-4 text-amber-400" />
-                </button>
-              )}
-            </div>
-          )}
-
           {/* Navigation Sections with Merged Clean Headings */}
           <nav className={`space-y-4 py-2 ${showFull ? "px-3" : "px-2"}`}>
             {navSections.map((sec, idx) => (
               <div key={idx} className="space-y-1">
                 {showFull ? (
-                  <div className="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider opacity-60">
+                  <div className={`px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider ${t.isDark ? "text-[#a39c8c]" : "text-[#52525B]"}`}>
                     {sec.heading}
                   </div>
                 ) : (
@@ -331,99 +316,236 @@ export const CustomerSidebar: React.FC<CustomerSidebarProps> = ({
             <button
               type="button"
               onClick={toggleTheme}
-              title={`Switch to ${theme === "dark" ? "Warm Terracotta" : "Premium Gold"}`}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+              title={`Switch to ${theme === "dark" ? "Crextio Honey" : "Premium Gold"}`}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition ${
                 t.isDark
                   ? "bg-[#23221e] hover:bg-[#2c2a23] border border-[#353229] text-[#f5e7bf]"
-                  : "bg-[#2f3b44] hover:bg-[#384652] border border-[#3f4f5c] text-white"
+                  : "bg-white/90 hover:bg-white border border-[#EADFC7] text-[#18181B] shadow-2xs"
               }`}
             >
               <div className="flex items-center gap-2">
                 {theme === "dark" ? (
                   <Moon className="w-3.5 h-3.5 text-[#d9a83e] shrink-0" />
                 ) : (
-                  <Sun className="w-3.5 h-3.5 text-[#AB644B] shrink-0" />
+                  <Sun className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                 )}
                 <span>Theme Mode</span>
               </div>
               <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${t.badgeHighlight}`}>
-                {theme === "dark" ? "Gold 🌙" : "Terracotta ☀️"}
+                {theme === "dark" ? "Gold 🌙" : "Honey ☀️"}
               </span>
             </button>
           ) : (
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={`Switch theme to ${theme === "dark" ? "Warm Terracotta" : "Premium Gold"}`}
-              title={`Switch to ${theme === "dark" ? "Warm Terracotta" : "Premium Gold"}`}
+              aria-label={`Switch theme to ${theme === "dark" ? "Crextio Honey" : "Premium Gold"}`}
+              title={`Switch to ${theme === "dark" ? "Crextio Honey" : "Premium Gold"}`}
               className={`w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition border ${
                 t.isDark
                   ? "bg-[#23221e] hover:bg-[#2c2a23] border-[#353229] text-[#f5e7bf]"
-                  : "bg-[#2f3b44] hover:bg-[#384652] border-[#3f4f5c] text-white"
+                  : "bg-white/90 hover:bg-white border border-[#EADFC7] text-[#18181B] shadow-2xs"
               }`}
             >
               {theme === "dark" ? (
                 <Moon className="w-4 h-4 text-[#d9a83e]" />
               ) : (
-                <Sun className="w-4 h-4 text-[#AB644B]" />
+                <Sun className="w-4 h-4 text-amber-500" />
               )}
             </button>
           )}
 
-          {/* User Profile Card */}
-          {showFull ? (
-            <div
-              className={`p-2.5 rounded-xl flex items-center justify-between border ${
-                t.isDark
-                  ? "bg-[#1c1b18] border-[#353229]"
-                  : "bg-[#2f3b44] border-[#3f4f5c]"
-              }`}
+          {/* User Profile Card with Sign Out & Navigation Popover OR Login Button for Guests */}
+          {!user ? (
+            <button
+              type="button"
+              onClick={() => {
+                const isTest =
+                  window.location.pathname.startsWith("/test") ||
+                  window.location.pathname.toLowerCase().includes("/test");
+                const target = isTest ? "/ShopEase/test/login" : "/ShopEase/login";
+                window.history.pushState({}, document.title, target);
+                window.dispatchEvent(new PopStateEvent("popstate"));
+              }}
+              title="Sign In / Login"
+              className={`w-full py-2.5 px-3 rounded-2xl flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-stone-950 font-black text-xs shadow-md transition-all active:scale-95`}
             >
-              <div className="overflow-hidden">
-                <div className="text-xs font-bold truncate">{user?.name}</div>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span
-                    className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ${
-                      user?.role === "customer"
-                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                        : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+              <LogIn className="w-4 h-4 text-stone-950" />
+              {showFull && <span>Sign In / Login</span>}
+            </button>
+          ) : (
+            <div ref={profileMenuRef} className="relative">
+              {/* Upward Popover Menu when isProfileMenuOpen is true */}
+              {isProfileMenuOpen && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  className={`absolute bottom-full left-0 mb-2 w-64 rounded-2xl border shadow-2xl p-2.5 z-50 animate-in fade-in slide-in-from-bottom-2 duration-150 backdrop-blur-md ${
+                    t.isDark
+                      ? "bg-[#1f1e1a]/95 border-[#3d382b] text-[#f5e7bf]"
+                      : "bg-white/95 border-amber-200 text-stone-900 shadow-amber-900/10"
+                  }`}
+                >
+                  {/* User Info Header */}
+                  <div
+                    className={`p-2.5 rounded-xl border-b mb-1.5 flex items-center gap-2.5 ${
+                      t.isDark ? "border-[#353229] bg-[#171613]/50" : "border-stone-100 bg-amber-50/50"
                     }`}
                   >
-                    {user?.role === "customer" ? "Customer" : user?.role}
-                  </span>
-                  <span className="text-[10px] opacity-75 uppercase font-mono">
-                    {user?.preferredLanguage || "EN"}
-                  </span>
-                </div>
-              </div>
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${
+                        t.isDark ? "bg-[#2c2a23] text-amber-300 border border-amber-500/30" : "bg-stone-900 text-amber-400"
+                      }`}
+                    >
+                      {getInitials(user?.name, "CU")}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-black truncate">{user.name}</div>
+                      <div className="text-[10px] opacity-60 truncate">{user.email}</div>
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                          Verified {user.role === "customer" ? "Customer" : user.role}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
 
-              <button
-                type="button"
-                onClick={logout}
-                aria-label="Sign out of customer session"
-                title="Sign out of customer session"
-                className="p-1.5 opacity-70 hover:opacity-100 hover:text-rose-400 rounded-lg transition"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-1.5">
-              <div
-                title={`${user?.name} (${user?.role})`}
-                className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs uppercase border border-emerald-500/50 text-emerald-400"
-              >
-                {user?.name?.slice(0, 2) || "CU"}
-              </div>
-              <button
-                type="button"
-                onClick={logout}
-                aria-label="Sign out of customer session"
-                title="Log out"
-                className="p-1.5 opacity-70 hover:opacity-100 hover:text-rose-400 rounded-lg transition"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-              </button>
+                  {/* Menu Actions */}
+                  <div className="space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveView("profile");
+                        setIsProfileMenuOpen(false);
+                        if (onCloseMobile) onCloseMobile();
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
+                        t.isDark
+                          ? "hover:bg-[#2c2a23] text-[#f5e7bf]"
+                          : "hover:bg-amber-100/70 text-stone-800"
+                      }`}
+                    >
+                      <User className="w-4 h-4 text-amber-500 shrink-0" />
+                      <div className="text-left">
+                        <div>My Profile & Settings</div>
+                        <div className="text-[10px] opacity-50">KYC, address & preferences</div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveView("orders");
+                        setIsProfileMenuOpen(false);
+                        if (onCloseMobile) onCloseMobile();
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
+                        t.isDark
+                          ? "hover:bg-[#2c2a23] text-[#f5e7bf]"
+                          : "hover:bg-amber-100/70 text-stone-800"
+                      }`}
+                    >
+                      <Package className="w-4 h-4 text-blue-500 shrink-0" />
+                      <div className="text-left">
+                        <div>My Orders & Invoices</div>
+                        <div className="text-[10px] opacity-50">View all orders & tracking</div>
+                      </div>
+                    </button>
+
+                    <div className={`my-1 border-t ${t.isDark ? "border-[#353229]" : "border-stone-100"}`} />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsProfileMenuOpen(false);
+                        logout();
+                        if (onCloseMobile) onCloseMobile();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-500/10 transition"
+                    >
+                      <LogOut className="w-4 h-4 text-red-500 shrink-0" />
+                      <span>Sign Out of Session</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Profile Card Trigger */}
+              {showFull ? (
+                <div
+                  onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+                  title="Click for Profile, Settings & Sign Out options"
+                  className={`p-2 rounded-2xl flex items-center justify-between border cursor-pointer group transition-all duration-150 ${
+                    isProfileMenuOpen || activeView === "profile"
+                      ? t.isDark
+                        ? "bg-amber-500/15 border-amber-500/40 text-[#f5e7bf]"
+                        : "bg-[#FEF3C7] border-amber-400 text-[#18181B]"
+                      : t.isDark
+                      ? "bg-[#1c1b18] hover:bg-[#23221e] border-[#353229]"
+                      : "bg-white/95 hover:bg-white border-[#EADFC7] text-[#18181B] shadow-2xs"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs shrink-0 shadow-xs ${
+                        isProfileMenuOpen || activeView === "profile"
+                          ? "bg-amber-500 text-stone-950 font-black"
+                          : t.isDark
+                          ? "bg-[#23221e] text-[#f5e7bf] border border-amber-500/30"
+                          : "bg-[#18181B] text-[#F5C542]"
+                      }`}
+                    >
+                      {getInitials(user?.name, "CU")}
+                    </div>
+                    <div className="overflow-hidden">
+                      <div className="text-xs font-bold truncate group-hover:text-amber-600 transition">
+                        {user?.name}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span
+                          className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ${
+                            user?.role === "customer"
+                              ? t.isDark
+                                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                                : "bg-[#FEF3C7] text-[#18181B] font-bold border border-[#FDE68A]"
+                              : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                          }`}
+                        >
+                          {user?.role === "customer" ? "Customer" : user?.role}
+                        </span>
+                        <span className="text-[10px] opacity-60 uppercase font-mono">
+                          {user?.preferredLanguage || "EN"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <ChevronRight
+                      className={`w-4 h-4 opacity-40 group-hover:opacity-100 transition ${
+                        isProfileMenuOpen ? "-rotate-90 opacity-100" : "group-hover:translate-x-0.5"
+                      }`}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+                    title={`${user?.name} (${user?.role}) - Click for Profile, Settings & Sign Out`}
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs uppercase border transition ${
+                      isProfileMenuOpen || activeView === "profile"
+                        ? "bg-amber-500 text-stone-950 border-amber-400"
+                        : t.isDark
+                        ? "bg-[#23221e] text-[#f5e7bf] border-amber-500/40"
+                        : "bg-[#18181B] text-[#F5C542] border-[#EADFC7]"
+                    }`}
+                  >
+                    {getInitials(user?.name, "CU")}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -435,21 +557,21 @@ export const CustomerSidebar: React.FC<CustomerSidebarProps> = ({
     <>
       {/* Desktop Collapsible & Pinnable Sidebar Container */}
       <aside
-        className={`hidden md:block h-screen shrink-0 relative transition-all duration-300 ease-in-out ${
+        className={`hidden md:block h-full shrink-0 relative transition-all duration-300 ease-in-out ${
           isPinned ? "w-64" : "w-20"
         }`}
         onMouseEnter={() => {
           if (!isPinned) setIsHovered(true);
         }}
         onMouseLeave={() => {
-          if (!isPinned) setIsHovered(false);
+          if (!isPinned && !isProfileMenuOpen) setIsHovered(false);
         }}
       >
         <div
           className={`h-full transition-all duration-300 ease-in-out ${
             isPinned
               ? "w-64 relative z-20"
-              : isHovered
+              : isHovered || isProfileMenuOpen
               ? "w-64 absolute inset-y-0 left-0 z-50 shadow-2xl border-r"
               : "w-20 relative z-20"
           }`}

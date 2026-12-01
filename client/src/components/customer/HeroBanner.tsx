@@ -121,7 +121,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                   className={`text-[11px] font-semibold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 transition hover:scale-105 active:scale-95 ${
                     t.isDark
                       ? "bg-[#23221e]/80 hover:bg-[#2e2c24] border-[#353229] text-[#f5e7bf]"
-                      : "bg-[#9CABB4] hover:bg-[#8ca0ab] border-[#8396a1] text-[#141c22]"
+                      : "bg-neutral-100 hover:bg-neutral-200 border-neutral-200 text-[#18181B]"
                   }`}
                 >
                   <MessageSquare className="w-3 h-3 opacity-60" />
@@ -138,7 +138,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             className={`rounded-3xl p-5 border shadow-2xl relative backdrop-blur-md overflow-hidden ${
               t.isDark
                 ? "bg-[#1c1b18]/90 border-[#353229]"
-                : "bg-[#9CABB4] border-[#8396a1] text-[#141c22]"
+                : "bg-white border-[#E4E4E7] text-[#18181B] shadow-sm"
             }`}
           >
             {/* Top Bar of Preview Card */}
@@ -163,7 +163,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               </div>
 
               <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${t.badgeHighlight}`}>
-                LIVE DEMO
+                AI ASSISTANT
               </span>
             </div>
 
@@ -178,7 +178,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                       : "bg-[#eaf4ed] text-[#124a38] border border-[#d2ead7]"
                   }`}
                 >
-                  <span className="font-bold opacity-60 block text-[9px] mb-0.5 uppercase">Aman Gupta (Customer)</span>
+                  <span className="font-bold opacity-60 block text-[9px] mb-0.5 uppercase">Harsh (Customer)</span>
                   "Where is my order #ORD-1001 right now?"
                 </div>
               </div>
@@ -189,7 +189,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                   className={`max-w-[92%] p-3.5 rounded-2xl rounded-tl-xs space-y-2 border text-[11px] leading-relaxed shadow-md ${
                     t.isDark
                       ? "bg-[#23221e] border-[#d9a83e]/30 text-[#f5f4ef]"
-                      : "bg-[#9CABB4] border-[#8396a1] text-[#141c22]"
+                      : "bg-white border-[#E4E4E7] text-[#18181B] shadow-sm"
                   }`}
                 >
                   <div className="flex items-center justify-between text-[10px] font-bold text-emerald-600">

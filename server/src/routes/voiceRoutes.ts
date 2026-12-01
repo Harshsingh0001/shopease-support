@@ -6,10 +6,14 @@ import {
   handleStatusCallback,
   getCallLogs,
   getCallLogById,
+  handleTtsStream,
 } from "../controllers/voiceController.js";
 import { authMiddleware, restrictTo } from "../middleware/authMiddleware.js";
 
 const router = Router();
+
+// Public Indian Neural Voice Streaming (matches heera_indian_english.mp3)
+router.get("/tts", handleTtsStream);
 
 // Public Telephony Webhooks (Twilio / Plivo / Exotel / In-browser telephony)
 router.post("/inbound", handleInboundCall);

@@ -21,7 +21,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const [theme, setThemeState] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem("shopease_theme") as ThemeMode | null;
     if (saved === "light" || saved === "dark") return saved;
-    // Default to Warm Terracotta mode theme (#AB644B, #9CABB4, #D2DCE6, #F2F2EB)
+    // Default to Crextio Honey & Carbon Light theme (matching modern high-density CRM aesthetic)
     return "light";
   });
 
@@ -42,7 +42,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem("shopease_theme", theme);
   }, [theme]);
 
-  const themeName = theme === "dark" ? "Premium Gold" : "Warm Terracotta";
+  const themeName = theme === "dark" ? "Premium Gold" : "Crextio Honey";
 
   return (
     <ThemeContext.Provider value={{ theme, themeName, toggleTheme, setTheme }}>

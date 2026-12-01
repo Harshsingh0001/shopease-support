@@ -83,7 +83,7 @@ export const getOrderById = async (
     // Customers can ONLY access their own orders.
     // Support agents and admins can view any order to provide assistance.
     const isOwner = order.customerId.toString() === req.user!.id;
-    const isStaff = req.user!.role === "agent" || req.user!.role === "admin";
+    const isStaff = req.user!.role === "agent" || req.user!.role === "supervisor" || req.user!.role === "admin";
 
     if (!isOwner && !isStaff) {
       return next(

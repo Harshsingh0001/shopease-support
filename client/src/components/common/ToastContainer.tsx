@@ -45,7 +45,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ onActionClick })
           className={`pointer-events-auto rounded-2xl border shadow-2xl p-3.5 backdrop-blur-2xl transition-all duration-300 animate-in slide-in-from-top-4 fade-in overflow-hidden relative ${
             t.isDark
               ? "bg-[#14120e]/95 border-amber-500/40 text-neutral-100 shadow-[0_15px_40px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.15)]"
-              : "bg-[#9CABB4] border-[#8396a1] text-[#141c22] shadow-xl"
+              : "bg-white border-[#E4E4E7] text-[#18181B] shadow-xl"
           }`}
         >
           {/* Top Row */}

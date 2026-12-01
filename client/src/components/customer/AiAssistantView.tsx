@@ -10,6 +10,11 @@ import {
   Star,
   Plus,
   Sparkles,
+  Camera,
+  X,
+  Flame,
+  PhoneCall,
+  Sliders,
 } from "lucide-react";
 import { api } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
@@ -17,11 +22,15 @@ import { useTheme } from "../../context/ThemeContext";
 import { getThemeStyles } from "../../utils/themeStyles";
 import type { Order, Product } from "../../types";
 import { AiActionWidget } from "./AiActionWidget";
+import { ErrorBoundary } from "../common/ErrorBoundary";
+import { playFemaleSpeech, stopSpeech } from "../../utils/speechVoice";
+import { VoiceSettingsModal } from "./VoiceSettingsModal";
 
 interface ChatMessage {
   id: string;
   sender: "customer" | "ai" | "system";
   text: string;
+  imageUrl?: string;
   timestamp: string;
   groundedSources?: string[];
   isEscalated?: boolean;
@@ -37,7 +46,10 @@ interface ChatMessage {
       | "agent_transfer"
       | "tax_invoice"
       | "device_troubleshooter"
-      | "related_options";
+      | "related_options"
+      | "visual_damage_inspection"
+      | "visual_screenshot_action"
+      | "visual_clarification_options";
     data: Record<string, any>;
   };
 }
@@ -47,6 +59,7 @@ interface AiAssistantViewProps {
   initialQuery?: string;
   onAddToCart?: (product: Product) => void;
   onOpenTicketModal?: (ticketIdOrNumber: string) => void;
+  onOpenVoiceCall?: () => void;
 }
 
 export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
@@ -54,16 +67,19 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
   initialQuery,
   onAddToCart,
   onOpenTicketModal,
+  onOpenVoiceCall,
 }) => {
   const { user } = useAuth();
   const { theme } = useTheme();
   const t = getThemeStyles(theme);
 
-  const [messages, setMessages] = useState<ChatMessage[]>([
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: "welcome-main",
       sender: "ai",
-      text: `Hello ${user?.name || "there"}! I am your ShopEase Support AI. I'm here to answer your questions about live orders, carrier GPS telemetry, GST invoices, and return/refund policies. How can I assist you today?`,
+      text: user
+        ? `Hello ${user.name}! I am Biraa, your ShopEase Support AI. I'm here to answer your questions about live orders, carrier GPS telemetry, GST invoices, and return/refund policies. How can I assist you today?`
+        : "Hello! Welcome to ShopEase. I am Biraa, your AI shopping specialist. You can explore our catalog, compare products, check prices, or ask about store policies, guarantees, and features. How may I assist you today?",
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     },
   ]);
@@ -74,9 +90,30 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [csatRating, setCsatRating] = useState<number | null>(null);
   const [ratingSubmitted, setRatingSubmitted] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<{ base64: string; name: string } | null>(null);
+  const [customerSentiment, setCustomerSentiment] = useState<{ score: number; label: string } | null>(null);
+  const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      alert("Please select a valid image file (PNG, JPG, WebP)");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setSelectedImage({
+        base64: reader.result as string,
+        name: file.name,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -136,31 +173,31 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
   };
 
   const toggleSpeechSynthesis = (id: string, text: string) => {
-    if (!window.speechSynthesis) return;
-
     if (speakingId === id) {
-      window.speechSynthesis.cancel();
+      stopSpeech();
       setSpeakingId(null);
       return;
     }
 
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 1.0;
-    utterance.onend = () => setSpeakingId(null);
-    utterance.onerror = () => setSpeakingId(null);
     setSpeakingId(id);
-    window.speechSynthesis.speak(utterance);
+    playFemaleSpeech(text, {
+      onEnd: () => setSpeakingId((curr) => (curr === id ? null : curr)),
+      onError: () => setSpeakingId((curr) => (curr === id ? null : curr)),
+    });
   };
 
   const sendMessage = async (queryText?: string) => {
     const query = (queryText || input).trim();
-    if (!query || loading) return;
+    if ((!query && !selectedImage) || loading) return;
+
+    const stagedImage = selectedImage;
+    setSelectedImage(null);
 
     const userMsg: ChatMessage = {
       id: `usr-${Date.now()}`,
       sender: "customer",
-      text: query,
+      text: query || (stagedImage ? "📸 Attached image" : ""),
+      imageUrl: stagedImage?.base64,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     };
 
@@ -169,7 +206,19 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
     setLoading(true);
 
     try {
-      const res: any = await api.ai.ask({ message: query });
+      const res: any = await api.ai.ask({
+        message: query || "Attached image",
+        imageBase64: stagedImage?.base64,
+        mimeType: "image/jpeg",
+        channel: "chat",
+      });
+
+      if (res.analysis?.sentiment) {
+        setCustomerSentiment({
+          score: res.analysis.sentiment.score,
+          label: res.analysis.sentiment.label,
+        });
+      }
 
       const aiMsg: ChatMessage = {
         id: `ai-${Date.now()}`,
@@ -192,7 +241,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
           {
             id: `sys-${Date.now()}`,
             sender: "system",
-            text: "This issue has been transferred to human support operations. Staff specialist Priya Sharma has been alerted in the CRM queue.",
+            text: "This issue has been transferred to human support operations. An available specialist will accept your ticket shortly.",
             timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           },
         ]);
@@ -213,11 +262,15 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
   };
 
   const handleNewConversation = () => {
+    stopSpeech();
+    setSpeakingId(null);
     setMessages([
       {
         id: `welcome-${Date.now()}`,
         sender: "ai",
-        text: "New session started! How can I help you today?",
+        text: user
+          ? `Hello ${user.name}! I am Biraa. How can I assist you with your orders or shopping today?`
+          : "Hello! Welcome to ShopEase. I am Biraa. How can I assist you with exploring our store, products, or policies today?",
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       },
     ]);
@@ -225,122 +278,165 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
     setRatingSubmitted(false);
   };
 
-  const quickPrompts = [
-    ...(orders && orders.length > 0
-      ? [
-          {
-            tag: "Live Tracking",
-            label: `📦 Track ${orders[0].orderNumber}`,
-            query: `Where is my order ${orders[0].orderNumber} right now?`,
-          },
-          {
-            tag: "Address Change",
-            label: `📍 Change Address (${orders[0].orderNumber})`,
-            query: `Change delivery address for ${orders[0].orderNumber} to Flat 204, Indiranagar, Bengaluru`,
-          },
-          {
-            tag: "GST Invoice",
-            label: `📄 GST Tax Invoice (${orders[0].orderNumber})`,
-            query: `Download tax invoice for ${orders[0].orderNumber}`,
-          },
-          {
-            tag: "Order Cancel",
-            label: `❌ Request Cancellation (${orders[0].orderNumber})`,
-            query: `Cancel my order ${orders[0].orderNumber}`,
-          },
-        ]
-      : [
-          {
-            tag: "Live Tracking",
-            label: "📦 Track ORD-1001",
-            query: "Where is my order ORD-1001 right now?",
-          },
-          {
-            tag: "Address Change",
-            label: "📍 Change Delivery Address",
-            query: "Change delivery address for ORD-1001 to Flat 204, Indiranagar, Bengaluru",
-          },
-          {
-            tag: "GST Invoice",
-            label: "📄 GST Tax Invoice",
-            query: "Download tax invoice for ORD-1001",
-          },
-          {
-            tag: "Order Cancel",
-            label: "❌ Request Cancellation",
-            query: "Cancel my order ORD-1001",
-          },
-        ]),
-    {
-      tag: "Hardware Specs",
-      label: "🎧 Wireless Headphones under ₹5,000",
-      query: "Recommend best wireless headphones under 5000 with warranty",
-    },
-    {
-      tag: "Device Diagnostics",
-      label: "🛠️ Bluetooth Connection Troubleshooter",
-      query: "My headphone bluetooth is not connecting, help me troubleshoot",
-    },
-    {
-      tag: "Store Policy",
-      label: "🔄 7-Day Replacement & Return Policy",
-      query: "What is your 7-day electronics return policy?",
-    },
-    {
-      tag: "Payment SLA",
-      label: "💰 Refund Timeline & Bank SLA",
-      query: "How many business days does it take for a refund to credit to my bank account?",
-    },
-  ];
+  const quickPrompts = user
+    ? [
+        ...(orders && orders.length > 0
+          ? [
+              {
+                tag: "Live Tracking",
+                label: `📦 Track ${orders[0].orderNumber}`,
+                query: `Where is my order ${orders[0].orderNumber} right now?`,
+              },
+              {
+                tag: "Address Change",
+                label: `📍 Change Address (${orders[0].orderNumber})`,
+                query: `Change delivery address for ${orders[0].orderNumber} to Flat 204, Indiranagar, Bengaluru`,
+              },
+              {
+                tag: "GST Invoice",
+                label: `📄 GST Tax Invoice (${orders[0].orderNumber})`,
+                query: `Download tax invoice for ${orders[0].orderNumber}`,
+              },
+              {
+                tag: "Order Cancel",
+                label: `❌ Request Cancellation (${orders[0].orderNumber})`,
+                query: `Cancel my order ${orders[0].orderNumber}`,
+              },
+            ]
+          : [
+              {
+                tag: "Live Tracking",
+                label: "📦 Track Active Orders",
+                query: "What is the status of my recent orders?",
+              },
+            ]),
+        {
+          tag: "Hardware Specs",
+          label: "🎧 Wireless Headphones under ₹5,000",
+          query: "Recommend best wireless headphones under 5000 with warranty",
+        },
+        {
+          tag: "Device Diagnostics",
+          label: "🛠️ Bluetooth Connection Troubleshooter",
+          query: "My headphone bluetooth is not connecting, help me troubleshoot",
+        },
+        {
+          tag: "Store Policy",
+          label: "🔄 7-Day Replacement & Return Policy",
+          query: "What is your 7-day electronics return policy?",
+        },
+        {
+          tag: "Payment SLA",
+          label: "💰 Refund Timeline & Bank SLA",
+          query: "How many business days does it take for a refund to credit to my bank account?",
+        },
+      ]
+    : [
+        {
+          tag: "Audio Gear",
+          label: "🎧 Best Headphones < ₹5000",
+          query: "Recommend best wireless headphones under 5000 with warranty",
+        },
+        {
+          tag: "Returns Policy",
+          label: "📦 7-Day Return & Replacement",
+          query: "What is your 7-day return and replacement policy?",
+        },
+        {
+          tag: "Delivery & COD",
+          label: "🚚 Shipping & Cash on Delivery",
+          query: "What are your delivery timelines and free shipping threshold?",
+        },
+        {
+          tag: "Top Deals",
+          label: "🔥 View Best Store Offers",
+          query: "What are the best deals and cheapest products in the store?",
+        },
+        {
+          tag: "Hardware Specs",
+          label: "⌨️ Gaming Keyboards & Gadgets",
+          query: "Tell me about mechanical gaming keyboards and smartwatches",
+        },
+        {
+          tag: "Store Features",
+          label: "✨ Explore ShopEase Features",
+          query: "What features and guarantees does ShopEase offer?",
+        },
+      ];
 
   return (
-    <div className={`w-full max-w-[1600px] mx-auto py-5 px-3 sm:px-6 lg:px-8 h-full flex flex-col ${t.isDark ? "text-neutral-100" : ""}`}>
-      {/* Top Header Card: Glossy Obsidian Glass with Gold Rim in Dark Mode */}
+    <div className={`w-full max-w-5xl mx-auto px-3 sm:px-6 py-2 sm:py-3 h-full flex flex-col min-h-0 overflow-hidden ${t.isDark ? "text-neutral-100" : ""}`}>
+      {/* Sleek Professional AI Header Bar */}
       <div
-        className={`p-4 sm:p-5 rounded-3xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shrink-0 transition-all duration-300 ${
+        className={`px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl border flex items-center justify-between gap-3 shrink-0 mb-1.5 transition-all duration-200 ${
           t.isDark
-            ? "bg-gradient-to-b from-[#11100c]/95 via-[#090806]/95 to-[#040403]/95 border-amber-500/30 shadow-[0_16px_50px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.15)] hover:border-amber-400/50 hover:shadow-[0_16px_50px_rgba(217,168,62,0.15)] backdrop-blur-2xl"
+            ? "bg-[#11100d]/90 border-amber-500/25 shadow-md backdrop-blur-xl"
             : t.card
         }`}
       >
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black transition-all duration-300 hover:scale-105 ${
+            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-bold shrink-0 ${
               t.isDark
-                ? "bg-gradient-to-br from-amber-400/30 via-yellow-500/20 to-amber-700/30 text-amber-300 border border-amber-400/50 shadow-[0_0_25px_rgba(217,168,62,0.4),inset_0_1px_0_rgba(255,255,255,0.2)]"
-                : "bg-[#AB644B] text-white shadow-md"
+                ? "bg-amber-500/20 text-amber-300 border border-amber-500/35 shadow-xs"
+                : "bg-[#18181B] text-white shadow-xs"
             }`}
           >
-            <Bot className="w-6 h-6" />
+            <Bot className="w-4 h-4" />
           </div>
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-base sm:text-lg font-black tracking-tight text-white flex items-center gap-2">
-                <span>ShopEase AI Assistant</span>
-                <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
-              </h1>
-              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-bold shadow-[0_0_15px_rgba(217,168,62,0.25)]">
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
-                <span className="uppercase tracking-wider">Online • Grounded</span>
-              </div>
-            </div>
-            <p className={`text-xs mt-0.5 ${t.isDark ? "text-neutral-400" : "opacity-75"}`}>
-              Grounded in live MongoDB database & policy RAG • Multilingual (
-              <span className="font-bold uppercase text-amber-300">
-                {user?.preferredLanguage || "en"}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={`text-xs sm:text-sm font-extrabold tracking-tight flex items-center gap-1.5 ${t.isDark ? "text-white" : "text-[#18181B]"}`}>
+                <span>Biraa AI</span>
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
               </span>
-              )
-            </p>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Online</span>
+              </span>
+              <span className={`text-[10px] hidden md:inline truncate ${t.isDark ? "text-neutral-400" : "opacity-70"}`}>
+                • Grounded MongoDB RAG ({user?.preferredLanguage || "en"})
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {onOpenVoiceCall && (
+            <button
+              type="button"
+              onClick={onOpenVoiceCall}
+              title="Call Support (Biraa AI Voice Agent)"
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition active:scale-95 ${
+                t.isDark
+                  ? "bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/35 shadow-xs"
+                  : "bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-800 border-emerald-600/25"
+              }`}
+            >
+              <PhoneCall className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
+              <span className="hidden sm:inline">Call Support</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setIsVoiceModalOpen(true)}
+            title="Biraa Voice Studio: Preview & Change Voice"
+            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition active:scale-95 ${
+              t.isDark
+                ? "bg-[#181611] hover:bg-[#221f18] text-indigo-300 border-indigo-500/30 hover:border-indigo-400/50 shadow-xs"
+                : "bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200"
+            }`}
+          >
+            <Sliders className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="hidden sm:inline">Voice Studio</span>
+          </button>
           <button
             type="button"
             onClick={handleNewConversation}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all duration-300 hover:-translate-y-0.5 active:scale-95 ${
+            title="Start New Conversation"
+            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition active:scale-95 ${
               t.isDark
-                ? "bg-[#12110e] hover:bg-[#1d1912] text-amber-200 border-amber-500/30 hover:border-amber-400/70 shadow-[0_4px_16px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_0_20px_rgba(217,168,62,0.3)]"
+                ? "bg-[#181611] hover:bg-[#221f18] text-amber-200 border-amber-500/25 hover:border-amber-400/50 shadow-xs"
                 : t.secondaryButton
             }`}
           >
@@ -352,55 +448,12 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
 
       {/* Conversation Messages Scroll View: Deep Obsidian Glass Container */}
       <div
-        className={`flex-1 overflow-y-auto p-4 sm:p-6 rounded-3xl border space-y-4 my-3 transition-all duration-300 ${
+        className={`flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border space-y-3.5 sm:space-y-4 my-1 sm:my-1.5 transition-all duration-300 ${
           t.isDark
-            ? "bg-[#050403]/95 border-amber-500/20 shadow-[0_20px_60px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl"
+            ? "bg-[#060504]/90 border-amber-500/20 shadow-xl backdrop-blur-2xl"
             : t.card
         }`}
       >
-        {/* Starter Suggestion Chips (Only on Initial Empty/Welcome State) */}
-        {messages.length <= 1 && (
-          <div className="py-6 max-w-2xl mx-auto space-y-4 text-center">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500/15 border border-amber-500/35 text-amber-300 shadow-[0_0_15px_rgba(217,168,62,0.25)]">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-spin-slow" />
-              <span>Instant AI Assistant Prompts</span>
-            </div>
-            <p className={`text-xs ${t.isDark ? "text-neutral-400" : "opacity-75"} font-medium`}>
-              Select a grounded inquiry to test real-time database queries & policy reasoning:
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
-              {quickPrompts.slice(0, 4).map((p, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => sendMessage(p.query)}
-                  disabled={loading}
-                  className={`p-4 rounded-2xl border text-xs font-medium transition-all duration-300 group hover:-translate-y-1 active:scale-98 ${
-                    t.isDark
-                      ? "bg-gradient-to-b from-[#11100d] to-[#070705] hover:from-[#1b1812] hover:to-[#0e0c08] border-amber-500/20 hover:border-amber-400/60 text-neutral-100 shadow-[0_8px_25px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_12px_35px_rgba(217,168,62,0.25)]"
-                      : "bg-white hover:bg-amber-50/60 border-neutral-200 hover:border-amber-300 text-neutral-800 shadow-sm"
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30">
-                      {p.tag}
-                    </span>
-                    <span className="text-amber-400/70 group-hover:text-amber-300 group-hover:translate-x-1 transition-all duration-300 text-xs font-bold">
-                      →
-                    </span>
-                  </div>
-                  <span className="font-semibold block text-white group-hover:text-amber-200 transition-colors">
-                    {p.label}
-                  </span>
-                  <span className={`text-[11px] block mt-1 line-clamp-1 ${t.isDark ? "text-neutral-400" : "text-neutral-500"}`}>
-                    "{p.query}"
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
         {messages.map((m) => {
           const isAi = m.sender === "ai";
           const isCustomer = m.sender === "customer";
@@ -413,7 +466,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
                   className={`inline-flex items-center gap-2 text-xs font-bold px-4 py-2 rounded-2xl border shadow-lg ${
                     t.isDark
                       ? "bg-gradient-to-r from-[#1c1404] via-[#140e02] to-[#0b0801] border-amber-500/40 text-amber-200 shadow-[0_4px_24px_rgba(217,168,62,0.25)]"
-                      : "bg-amber-500/15 text-amber-600 border-amber-500/30"
+                      : "bg-[#FEF3C7] text-[#18181B] border-[#FDE68A] font-bold"
                   }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
@@ -455,11 +508,15 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
                         <Bot className="w-3.5 h-3.5" />
                       </div>
                     )}
-                    <span className={`font-black ${isCustomer ? "text-stone-950" : "text-white"}`}>
-                      {isCustomer ? user?.name || "You" : "ShopEase AI Assistant"}
+                    <span className={`font-black ${isCustomer ? "text-stone-950" : t.isDark ? "text-white" : "text-[#18181B]"}`}>
+                      {isCustomer ? user?.name || "You" : "Biraa"}
                     </span>
                     {isAi && (
-                      <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                        t.isDark
+                          ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                          : "bg-[#18181B] text-[#F5C542]"
+                      }`}>
                         AI
                       </span>
                     )}
@@ -492,33 +549,106 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
                 </div>
 
                 {/* Message Body Content */}
-                <div className={`whitespace-pre-wrap ${isCustomer ? "text-stone-950 font-semibold" : t.isDark ? "text-neutral-100" : ""}`}>
-                  {m.text}
+                <div className={`whitespace-pre-wrap ${isCustomer ? "text-stone-950 font-semibold" : t.isDark ? "text-neutral-100" : "text-[#18181B] font-medium"}`}>
+                  {m.text.includes("**") ? (
+                    m.text.split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
+                      part.startsWith("**") && part.endsWith("**") ? (
+                        <strong key={idx} className="font-bold underline decoration-amber-500/50 decoration-1 underline-offset-2">
+                          {part.slice(2, -2)}
+                        </strong>
+                      ) : (
+                        part
+                      )
+                    )
+                  ) : (
+                    m.text
+                  )}
                 </div>
 
-                {/* Autonomous Generative UI Action Widgets & Agent Reasoning Trace */}
-                {isAi && (
-                  <AiActionWidget
-                    actionPayload={m.actionPayload}
-                    agentThoughtProcess={m.agentThoughtProcess}
-                    intent={m.intent}
-                    onSendMessage={sendMessage}
-                    onAddToCart={onAddToCart}
-                    onOpenTicketModal={onOpenTicketModal}
-                  />
+                {/* Customer Uploaded Photo Preview in Bubble */}
+                {m.imageUrl && (
+                  <div className="mt-2 rounded-2xl overflow-hidden border border-black/20 shadow-md max-w-xs">
+                    <img src={m.imageUrl} alt="Uploaded attachment" className="w-full h-auto max-h-48 object-cover" />
+                  </div>
+                )}
+
+                {/* Autonomous Generative UI Action Widgets & Agent Reasoning Trace (Skip on initial welcome greeting) */}
+                {isAi && m.id !== "welcome-main" && (
+                  <ErrorBoundary>
+                    <AiActionWidget
+                      actionPayload={m.actionPayload}
+                      agentThoughtProcess={m.agentThoughtProcess}
+                      intent={m.intent}
+                      onSendMessage={sendMessage}
+                      onAddToCart={onAddToCart}
+                      onOpenTicketModal={onOpenTicketModal}
+                    />
+                  </ErrorBoundary>
+                )}
+
+                {/* Instant Prompt Chips Embedded Cleanly in Initial Welcome Card */}
+                {m.id === "welcome-main" && messages.length <= 1 && (
+                  <div className={`mt-3 pt-3 border-t space-y-2 ${t.isDark ? "border-amber-500/20" : "border-neutral-200"}`}>
+                    <div className={`flex items-center gap-1.5 text-[11px] font-bold ${t.isDark ? "text-amber-300" : "text-[#78350F]"}`}>
+                      <Sparkles className="w-3 h-3 text-amber-500" />
+                      <span>Quick inquiries you can ask right now:</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {quickPrompts.slice(0, 4).map((p, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => sendMessage(p.query)}
+                          disabled={loading}
+                          className={`p-2.5 sm:p-3 rounded-xl border text-left text-xs transition-all duration-200 group hover:-translate-y-0.5 active:scale-98 ${
+                            t.isDark
+                              ? "bg-[#14120e] hover:bg-[#1f1b13] border-amber-500/25 hover:border-amber-400/60 text-neutral-100 shadow-xs"
+                              : "bg-[#FAFAFA] hover:bg-white border-neutral-200 hover:border-[#18181B] text-[#18181B] shadow-xs"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                              t.isDark
+                                ? "text-amber-300 bg-amber-500/15 border border-amber-500/30"
+                                : "text-[#78350F] bg-[#FEF3C7] border border-[#FDE68A]"
+                            }`}>
+                              {p.tag}
+                            </span>
+                            <span className={`transition-all text-xs font-bold ${
+                              t.isDark
+                                ? "text-amber-400/70 group-hover:text-amber-300 group-hover:translate-x-0.5"
+                                : "text-neutral-400 group-hover:text-[#18181B] group-hover:translate-x-0.5"
+                            }`}>
+                              &rarr;
+                            </span>
+                          </div>
+                          <div className={`font-bold transition-colors text-xs truncate ${
+                            t.isDark
+                              ? "text-white group-hover:text-amber-200"
+                              : "text-[#18181B] group-hover:text-[#92400E]"
+                          }`}>
+                            {p.label}
+                          </div>
+                          <div className={`text-[10px] truncate mt-0.5 ${t.isDark ? "text-neutral-400" : "text-neutral-600"}`}>
+                            "{p.query}"
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
 
                 {/* Grounded Policy Sources Pill */}
                 {m.groundedSources && m.groundedSources.length > 0 && (
                   <div
                     className={`pt-2.5 border-t text-[11px] flex items-center gap-2 ${
-                      t.isDark ? "border-amber-500/20 text-neutral-300" : "border-current/15 opacity-80"
+                      t.isDark ? "border-amber-500/20 text-neutral-300" : "border-neutral-200 text-[#18181B]"
                     }`}
                   >
-                    <CheckCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <CheckCircle className={`w-3.5 h-3.5 shrink-0 ${t.isDark ? "text-amber-400" : "text-[#92400E]"}`} />
                     <span>
                       Grounded in:{" "}
-                      <strong className={t.isDark ? "text-amber-200 font-bold" : ""}>
+                      <strong className={t.isDark ? "text-amber-200 font-bold" : "text-[#18181B] font-bold"}>
                         {m.groundedSources.join(", ")}
                       </strong>
                     </span>
@@ -542,7 +672,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
               <Bot className="w-3.5 h-3.5 animate-bounce" />
             </div>
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-white">ShopEase AI is querying live database & grounded policy records</span>
+              <span className="font-semibold text-white">Biraa is querying live database & grounded policy records</span>
               <span className="flex gap-1 items-center">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse delay-100" />
@@ -617,23 +747,84 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
         </div>
       )}
 
+      {/* Customer Frustration & Empathy Banner */}
+      {customerSentiment && customerSentiment.score >= 60 && (
+        <div className="px-4 py-2.5 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-300 flex items-center justify-between text-xs animate-in fade-in mb-2 shrink-0">
+          <div className="flex items-center gap-1.5 font-bold text-[11px]">
+            <Flame className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
+            <span>We understand your concern. Priya Sharma (Human Agent) is on standby!</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => sendMessage("Connect me to a real person right now, I want human support.")}
+            className="px-2.5 py-1 rounded-xl bg-rose-500/30 text-rose-200 border border-rose-500/50 text-[10px] font-bold hover:bg-rose-500 hover:text-white transition"
+          >
+            Connect Priya &rarr;
+          </button>
+        </div>
+      )}
+
       {/* Composer Input Bar: Glossy Obsidian Glass Dock with Gold Accents */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           sendMessage();
         }}
-        className={`p-3 rounded-3xl border flex items-center gap-2.5 shrink-0 transition-all duration-300 ${
+        className={`p-2 sm:p-2.5 rounded-2xl border flex items-center gap-2 sm:gap-2.5 shrink-0 transition-all duration-300 relative ${
           t.isDark
-            ? "bg-gradient-to-b from-[#11100c]/95 via-[#090806]/95 to-[#040403]/95 border-amber-500/30 focus-within:border-amber-400/70 shadow-[0_16px_50px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.15)] focus-within:shadow-[0_0_35px_rgba(217,168,62,0.25)] backdrop-blur-2xl"
+            ? "bg-[#0c0b09]/95 border-amber-500/30 focus-within:border-amber-400/70 shadow-lg backdrop-blur-xl"
             : t.card
         }`}
       >
+        {/* Staged Photo Preview Bar */}
+        {selectedImage && (
+          <div className="absolute -top-14 left-4 right-4 p-2 rounded-2xl bg-black/90 border border-amber-500/40 flex items-center justify-between text-xs text-white shadow-xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-2">
+            <div className="flex items-center gap-3 overflow-hidden">
+              <img src={selectedImage.base64} alt="Preview" className="w-9 h-9 object-cover rounded-xl border border-amber-500/50" />
+              <span className="truncate text-xs font-bold text-amber-300">Photo attached: {selectedImage.name}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedImage(null)}
+              className="p-1 rounded-full bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white transition"
+              title="Remove image"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Hidden File Input for Visual AI Photo Upload */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleImageSelect}
+        />
+
+        {/* Camera / Visual AI Upload Button */}
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          aria-label="Upload photo for visual damage inspection or visual search"
+          title="Upload photo (Visual AI: Damage return inspection or visual product search)"
+          className={`p-2.5 sm:p-3 rounded-2xl shrink-0 transition-all duration-300 hover:scale-105 active:scale-95 ${
+            selectedImage
+              ? "bg-amber-500 text-stone-950 font-black animate-pulse shadow-[0_0_20px_rgba(217,168,62,0.6)]"
+              : t.isDark
+              ? "bg-[#12110e] hover:bg-[#1d1912] text-amber-300 hover:text-amber-200 border border-amber-500/30 hover:border-amber-400/60 shadow-[0_4px_16px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.06)] hover:shadow-[0_0_15px_rgba(217,168,62,0.25)]"
+              : t.secondaryButton
+          }`}
+        >
+          <Camera className="w-4 h-4 text-amber-400" />
+        </button>
+
         <button
           type="button"
           onClick={toggleSpeechRecognition}
           title={isListening ? "Stop listening" : "Speak to AI"}
-          className={`p-3 rounded-2xl transition-all duration-300 hover:scale-105 active:scale-95 ${
+          className={`p-2.5 sm:p-3 rounded-2xl shrink-0 transition-all duration-300 hover:scale-105 active:scale-95 ${
             isListening
               ? "bg-rose-500 text-white animate-pulse shadow-[0_0_20px_rgba(244,63,94,0.5)]"
               : t.isDark
@@ -648,8 +839,14 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask anything: Where is my order? Return policy? Refund SLA? Technical specs..."
-          className={`flex-1 px-4 py-3 text-xs sm:text-sm rounded-2xl border focus:outline-none transition-all duration-200 ${
+          placeholder={
+            selectedImage
+              ? "Add query (e.g. 'inspect damaged packaging' or 'find similar product')..."
+              : !user
+              ? "Ask Biraa: Store catalogue, best deals, 7-day return policy, warranties..."
+              : "Ask anything: Where is my order? Return policy? Refund SLA? Technical specs..."
+          }
+          className={`flex-1 min-w-0 px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm rounded-2xl border focus:outline-none transition-all duration-200 ${
             t.isDark
               ? "bg-[#060605] text-white placeholder-neutral-500 border-amber-500/20 focus:border-amber-400/60 focus:ring-1 focus:ring-amber-400/30"
               : t.input
@@ -658,8 +855,8 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
 
         <button
           type="submit"
-          disabled={loading || !input.trim()}
-          className={`px-5 py-3 rounded-2xl font-black text-xs sm:text-sm flex items-center gap-2 transition-all duration-300 hover:scale-[1.03] active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed ${
+          disabled={loading || (!input.trim() && !selectedImage)}
+          className={`px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl font-black text-xs sm:text-sm shrink-0 flex items-center gap-1.5 sm:gap-2 transition-all duration-300 hover:scale-[1.03] active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed ${
             t.isDark
               ? "bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-stone-950 shadow-[0_0_25px_rgba(217,168,62,0.5),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_0_35px_rgba(217,168,62,0.7)] border border-amber-300/40"
               : t.primaryButton
@@ -669,6 +866,11 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
           <Send className="w-4 h-4" />
         </button>
       </form>
+
+      <VoiceSettingsModal
+        isOpen={isVoiceModalOpen}
+        onClose={() => setIsVoiceModalOpen(false)}
+      />
     </div>
   );
 };
